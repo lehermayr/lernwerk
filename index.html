@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Lernwerk</title>
+  <meta name="description" content="Lernwerk: deine Prüfungsunterlagen als Lernwelt.">
+  <meta name="theme-color" content="#5B45E0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#14131C" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <a class="sprunglink" href="#inhalt">Zum Inhalt springen</a>
+  <div class="geruest">
+    <nav id="nav" class="hauptnav" aria-label="Hauptbereiche" hidden></nav>
+    <div class="buehne">
+      <p id="netz" class="netzband" role="status" hidden>Du bist gerade offline. Bereits geladene Inhalte bleiben verfügbar.</p>
+      <main id="inhalt" tabindex="-1">
+        <section class="zustand laedt" role="status"><p>Lernwerk startet …</p></section>
+      </main>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="ohne-js">Lernwerk braucht JavaScript, um deine Lernwelten zu entschlüsseln.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

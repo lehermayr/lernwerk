@@ -1,0 +1,53 @@
+// Offline-Stand: Netz zuerst, sonst der zuletzt geladene Stand aus dem Zwischenspeicher.
+// Gilt für die App-Hülle und für verschlüsselte Kursdateien, die schon einmal geladen wurden.
+// Die Kursdateien liegen auch im Zwischenspeicher nur verschlüsselt. Neue Fassungen kommen, sobald das Netz da ist.
+
+const VERSION = 'lernwerk-v1';
+const HUELLE = [
+  './', 'index.html', 'app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
+  'js/main.js', 'js/dom.js', 'js/bausteine.js', 'js/format.js', 'js/logik.js', 'js/schema.js', 'js/daten.js', 'js/speicher.js', 'js/tresor.js', 'js/frage.js',
+  'js/ansicht-anmeldung.js', 'js/ansicht-start.js', 'js/ansicht-pruefungen.js', 'js/ansicht-lektion.js', 'js/ansicht-karten.js', 'js/ansicht-quiz.js',
+  'js/ansicht-fortschritt.js', 'js/ansicht-profil.js',
+];
+const FRIST_MS = 6000;
+
+self.addEventListener('install', (ev) => {
+  ev.waitUntil(caches.open(VERSION).then((c) => c.addAll(HUELLE)).catch(() => {}).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (ev) => {
+  ev.waitUntil(
+    caches.keys()
+      .then((namen) => Promise.all(namen.filter((n) => n.startsWith('lernwerk-') && n !== VERSION).map((n) => caches.delete(n))))
+      .then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', (ev) => {
+  const anfrage = ev.request;
+  if (anfrage.method !== 'GET') return;
+  if (new URL(anfrage.url).origin !== self.location.origin) return;
+  ev.respondWith(netzZuerst(anfrage));
+});
+
+async function netzZuerst(anfrage) {
+  const cache = await caches.open(VERSION);
+  const ausCache = () => cache.match(anfrage, { ignoreSearch: anfrage.mode === 'navigate' });
+  const ausNetz = fetch(anfrage).then((antwort) => {
+    if (antwort && antwort.ok) cache.put(anfrage, antwort.clone()).catch(() => {});
+    return antwort;
+  });
+  // Ist das Netz langsam, kommt nach der Frist der gespeicherte Stand. Das Netz füllt den Speicher trotzdem nach.
+  const frist = new Promise((fertig) => setTimeout(fertig, FRIST_MS, null));
+  try {
+    const erste = await Promise.race([ausNetz, frist]);
+    // Meldet der Server eine Störung (5xx), hilft der gespeicherte Stand aus. Ein 404 geht durch: Die Datei gibt es nicht mehr.
+    if (erste && erste.status >= 500) return (await ausCache()) || erste;
+    if (erste) return erste;
+    const alt = await ausCache();
+    return alt || (await ausNetz);
+  } catch (e) {
+    const alt = await ausCache();
+    if (alt) return alt;
+    throw e;
+  }
+}

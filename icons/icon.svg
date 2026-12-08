@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Lernwerk">
+  <rect width="512" height="512" rx="112" fill="#5B45E0"/>
+  <path d="M256 150c-44-28-92-34-140-20v226c48-14 96-8 140 20z" fill="#FFFFFF"/>
+  <path d="M256 150c44-28 92-34 140-20v226c-48-14-96-8-140 20z" fill="#DCD6FF"/>
+  <path d="M290 262l34 34 62-74" fill="none" stroke="#0F9F91" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="396" cy="118" r="34" fill="#F2B33D"/>
+</svg>
