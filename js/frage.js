@@ -14,12 +14,14 @@ export const brauchtAbbildung = (text) => /\(\s*Abb(ildung|\.)\s*(Seite|S\.)\s*\
 let zaehler = 0;
 
 // beiAntwort(richtig) wird direkt nach dem Prüfen gerufen, beiWeiter() beim Knopf danach.
-export function baueFrage({ kurs, frage, weiterText = 'Weiter', beiAntwort, beiWeiter }) {
+// still: Prüfungsmodus ohne Hilfen. Nach dem Abgeben gibt es keine Rückmeldung, keine Lösung und keine Begründung;
+// beiAntwort und beiWeiter folgen sofort nacheinander.
+export function baueFrage({ kurs, frage, weiterText = 'Weiter', beiAntwort, beiWeiter, still = false }) {
   const nr = ++zaehler;
   const name = 'antwort-' + nr;
   const mehrfach = frage.art === 'auswahl' && frage.richtig.length > 1;
   const rueck = h('div', { class: 'rueckmeldung', role: 'status', 'aria-live': 'polite' });
-  const pruefKnopf = h('button', { type: 'submit', class: 'knopf haupt breit', disabled: true }, 'Antwort prüfen');
+  const pruefKnopf = h('button', { type: 'submit', class: 'knopf haupt breit', disabled: true }, still ? weiterText : 'Antwort prüfen');
   const leiste = h('div', { class: 'aktionsleiste' }, pruefKnopf);
   let eingabe;
   let lies;            // () -> Antwort für bewerte()
@@ -85,6 +87,11 @@ export function baueFrage({ kurs, frage, weiterText = 'Weiter', beiAntwort, beiW
     if (pruefKnopf.disabled) return undefined;
     geprueft = true;
     const urteil = bewerte(frage, lies());
+    if (still) {
+      pruefKnopf.disabled = true;
+      beiAntwort(urteil.richtig);
+      return beiWeiter();
+    }
     zeigeLoesung(urteil);
     rueck.classList.add(urteil.richtig ? 'r-richtig' : 'r-falsch');
     haenge(rueck, [

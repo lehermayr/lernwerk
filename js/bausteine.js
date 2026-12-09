@@ -2,7 +2,7 @@
 
 import { h, ikon } from './dom.js';
 import { prozent } from './format.js';
-import { STATUS_TEXT } from './logik.js';
+import { STATUS_TEXT, SICHER_AB } from './logik.js';
 
 export function balken(anteil, beschriftung) {
   const wert = Math.round(Math.min(1, Math.max(0, anteil || 0)) * 100);
@@ -22,6 +22,29 @@ const STATUS_ZEICHEN = { neu: '○', aufbau: '◐', unsicher: '△', gut: '✓' 
 // Status immer mit Zeichen und Text, nie nur über Farbe.
 export function statusMarke(status) {
   return h('span', { class: 'marke m-' + status }, h('span', { 'aria-hidden': 'true' }, STATUS_ZEICHEN[status] || ''), ' ', STATUS_TEXT[status] || status);
+}
+
+const mehrzahl = (n, eins, mehr) => `${n} ${n === 1 ? eins : mehr}`;
+
+// „zweimal“ bei der üblichen Schwelle, sonst „3-mal“ usw.
+export const sicherMal = () => ({ 1: 'einmal', 2: 'zweimal', 3: 'dreimal' }[SICHER_AB] || `${SICHER_AB}-mal`);
+
+// „4 Fragen und 3 Karten“ (fehlende Arten fallen weg).
+export function aufgabenText(z) {
+  return [z.fragen ? mehrzahl(z.fragen, 'Frage', 'Fragen') : null, z.karten ? mehrzahl(z.karten, 'Karte', 'Karten') : null].filter(Boolean).join(' und ') || 'keine Aufgaben';
+}
+
+// Ehrlicher Stand der Beherrschung: sicher je Art, nie gesehen, zuletzt falsch, erst einmal richtig.
+export function bestandListe(z, ...zusatz) {
+  const falsch = (z.fragenFalsch || 0) + (z.kartenFalsch || 0);
+  const einmal = (z.fragenUnsicher || 0) + (z.kartenUnsicher || 0);
+  return h('ul', { class: 'standliste', 'data-pruef': 'bestand' },
+    z.fragen ? h('li', {}, h('strong', {}, `${z.fragenSicher} von ${z.fragen}`), ' Fragen sicher') : null,
+    z.karten ? h('li', {}, h('strong', {}, `${z.kartenSicher} von ${z.karten}`), ' Karten sicher') : null,
+    z.nieGesehen ? h('li', {}, `${z.nieGesehen} noch nie gesehen`) : null,
+    falsch ? h('li', {}, `${falsch} zuletzt falsch oder nicht gewusst`) : null,
+    einmal ? h('li', {}, `${einmal} erst einmal richtig`) : null,
+    zusatz.filter(Boolean).map((t) => h('li', {}, t)));
 }
 
 export function quelleName(kurs, quelleId) {

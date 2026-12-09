@@ -4,9 +4,14 @@
 // { v: 1, einstellungen: { stufe }, zuletzt: { kurs, zeit } | null,
 //   kurse: { <kursId>: { version, zuletzt, lernzeit,
 //     themen: { <themaId>: { gelesen: [abschnittId], schritt, abgeschlossen } },
-//     karten: { <themaId>/<kartenId>: { b: 'gewusst'|'unsicher'|'nicht', n, zeit, markiert } },
-//     fragen: { <themaId>/<frageId>: { richtig, falsch, zuletzt: 'richtig'|'falsch', offen, zeit } } } } }
+//     karten: { <themaId>/<kartenId>: { b: 'gewusst'|'unsicher'|'nicht', n, serie, zeit, markiert } },
+//     fragen: { <themaId>/<frageId>: { richtig, falsch, zuletzt: 'richtig'|'falsch', offen, serie, zeit } } } } }
 // Unbekannte Kennungen bleiben im Stand stehen und werden beim Rechnen ignoriert (Datenvertrag).
+//
+// „Sicher“ (seit 09.12.2026): Eine Frage ist sicher, wenn sie SICHER_AB-mal hintereinander richtig beantwortet wurde,
+// eine Karte, wenn sie SICHER_AB-mal hintereinander als „Gewusst“ bewertet wurde. Die Serie steht im Feld `serie`.
+// Ältere Einträge ohne `serie` werden vorsichtig gedeutet (frageSerie, kartenSerie); dabei geht nichts verloren.
+// Ein Thema ist erst fertig, wenn alle seine Fragen und Karten sicher sind. Lesen allein zählt nicht als gelernt.
 
 export const STUFEN = ['einfach', 'beispiel', 'genauer'];
 export const BEWERTUNGEN = ['gewusst', 'unsicher', 'nicht'];
@@ -170,10 +175,44 @@ export function schliesseThemaAb(ks, themaId, jetzt = new Date()) {
   t.schritt = 0;
 }
 
+// ---------- Sicher ----------
+
+export const SICHER_AB = 2;
+
+// Wie oft zuletzt hintereinander richtig. Ohne gespeicherte Serie (Stand vor dem 09.12.2026): Nie falsch beantwortet
+// heißt, alle bisherigen Antworten waren richtig; sonst ist nur die letzte sicher bekannt.
+export function frageSerie(f) {
+  if (!istObjekt(f)) return 0;
+  if (Number.isFinite(f.serie)) return Math.max(0, f.serie);
+  if (f.zuletzt !== 'richtig') return 0;
+  return (f.falsch || 0) === 0 ? Math.max(1, f.richtig || 0) : 1;
+}
+
+// Wie oft zuletzt hintereinander „Gewusst“. Ohne gespeicherte Serie zählt ein „Gewusst“ als einmal.
+export function kartenSerie(c) {
+  if (!istObjekt(c)) return 0;
+  if (Number.isFinite(c.serie)) return Math.max(0, c.serie);
+  return c.b === 'gewusst' ? 1 : 0;
+}
+
+// 'neu' (nie beantwortet), 'falsch' (zuletzt falsch), 'unsicher' (zuletzt richtig, aber noch nicht oft genug), 'sicher'.
+export function frageZustand(f) {
+  if (!istObjekt(f) || (!f.zuletzt && !f.richtig && !f.falsch)) return 'neu';
+  if (f.offen === true || f.zuletzt === 'falsch') return 'falsch';
+  return frageSerie(f) >= SICHER_AB ? 'sicher' : 'unsicher';
+}
+
+// 'neu' (nie bewertet; nur gemerkt zählt als neu), 'falsch' (zuletzt nicht gewusst), 'unsicher', 'sicher'.
+export function kartenZustand(c) {
+  if (!istObjekt(c) || !BEWERTUNGEN.includes(c.b)) return 'neu';
+  if (c.b === 'nicht') return 'falsch';
+  return kartenSerie(c) >= SICHER_AB ? 'sicher' : 'unsicher';
+}
+
 export function bewerteKarte(ks, key, bewertung, jetzt = new Date()) {
   if (!BEWERTUNGEN.includes(bewertung)) return;
   const alt = istObjekt(ks.karten[key]) ? ks.karten[key] : {};
-  ks.karten[key] = { ...alt, b: bewertung, n: (alt.n || 0) + 1, zeit: jetzt.toISOString() };
+  ks.karten[key] = { ...alt, b: bewertung, n: (alt.n || 0) + 1, serie: bewertung === 'gewusst' ? kartenSerie(alt) + 1 : 0, zeit: jetzt.toISOString() };
 }
 
 export function markiereKarte(ks, key, an) {
@@ -189,6 +228,7 @@ export function verbucheAntwort(ks, key, richtig, jetzt = new Date()) {
     falsch: (alt.falsch || 0) + (richtig ? 0 : 1),
     zuletzt: richtig ? 'richtig' : 'falsch',
     offen: !richtig,
+    serie: richtig ? frageSerie(alt) + 1 : 0,
     zeit: jetzt.toISOString(),
   };
 }
@@ -227,23 +267,68 @@ export function markierteKarten(kurs, ks = LEER) {
   return alleKarten(kurs).filter((e) => ks.karten[e.key] && ks.karten[e.key].markiert === true);
 }
 
-// Reihenfolge einer Kartenrunde: zuerst nicht gewusste, dann unsichere, dann neue, zuletzt gewusste.
+// Reihenfolge einer Kartenrunde: zuerst nicht gewusste, dann unsichere (auch einmal gewusste), dann neue, zuletzt sichere.
 export function ordneKarten(eintraege, ks = LEER, zufall = Math.random) {
-  const rang = (e) => {
-    const b = ks.karten[e.key] && ks.karten[e.key].b;
-    return b === 'nicht' ? 0 : b === 'unsicher' ? 1 : b === 'gewusst' ? 3 : 2;
-  };
+  const RANG = { falsch: 0, unsicher: 1, neu: 2, sicher: 3 };
+  const rang = (e) => RANG[kartenZustand(ks.karten[e.key])];
   return mische(eintraege, zufall).sort((a, b) => rang(a) - rang(b));
 }
 
-// Fragen für eine Quizrunde: zuerst nie beantwortete, dann zuletzt falsche, dann der Rest; innerhalb gemischt.
+// Fragen für eine Quizrunde: zuerst nie beantwortete, dann zuletzt falsche, dann noch nicht sichere, zuletzt sichere;
+// innerhalb gemischt.
 export function waehleFragen(eintraege, ks = LEER, max = 10, zufall = Math.random) {
-  const rang = (e) => {
-    const f = ks.fragen[e.key];
-    return !f ? 0 : f.zuletzt === 'falsch' ? 1 : 2;
-  };
+  const RANG = { neu: 0, falsch: 1, unsicher: 2, sicher: 3 };
+  const rang = (e) => RANG[frageZustand(ks.fragen[e.key])];
   const gewaehlt = mische(eintraege, zufall).sort((a, b) => rang(a) - rang(b)).slice(0, max);
   return mische(gewaehlt, zufall);
+}
+
+// ---------- Alles abfragen ----------
+
+export const RUNDE = 20;
+
+// Alle Aufgaben (Fragen und Karten) eines Themas oder des ganzen Kurses, die noch nicht sicher sind.
+// Eintrag: { typ: 'frage'|'karte', key, thema, themaNr, frage|karte, zustand }.
+export function offeneAufgaben(kurs, ks = LEER, themaId = null) {
+  const aus = [];
+  kurs.themen.forEach((t, themaNr) => {
+    if (themaId && t.id !== themaId) return;
+    for (const frage of t.fragen) {
+      const key = schluessel(t.id, frage.id);
+      const zustand = frageZustand(ks.fragen[key]);
+      if (zustand !== 'sicher') aus.push({ typ: 'frage', key, thema: t, themaNr, frage, zustand });
+    }
+    for (const karte of t.karten) {
+      const key = schluessel(t.id, karte.id);
+      const zustand = kartenZustand(ks.karten[key]);
+      if (zustand !== 'sicher') aus.push({ typ: 'karte', key, thema: t, themaNr, karte, zustand });
+    }
+  });
+  return aus;
+}
+
+// Eine Runde „Alles abfragen“: zuerst nie gesehene (Thema für Thema in der Reihenfolge des Kurses), dann falsche,
+// dann einmal richtige. Innerhalb dieser Stufen gemischt, die Runde selbst ebenfalls gemischt.
+export function abfrageRunde(kurs, ks = LEER, themaId = null, groesse = RUNDE, zufall = Math.random) {
+  const RANG = { neu: 0, falsch: 1, unsicher: 2 };
+  const gewaehlt = mische(offeneAufgaben(kurs, ks, themaId), zufall)
+    .sort((a, b) => RANG[a.zustand] - RANG[b.zustand] || (a.zustand === 'neu' ? a.themaNr - b.themaNr : 0))
+    .slice(0, Math.max(1, groesse));
+  return mische(gewaehlt, zufall);
+}
+
+// Gesamtprüfung: alle Fragen des Kurses gemischt oder eine Zufallsauswahl mit anzahl Fragen.
+export function pruefungsFragen(kurs, anzahl = null, zufall = Math.random) {
+  const alle = mische(alleFragen(kurs), zufall);
+  return anzahl && anzahl > 0 ? alle.slice(0, anzahl) : alle;
+}
+
+// Die richtige Antwort als lesbarer Text (für die Auswertung der Gesamtprüfung).
+export function loesungText(frage) {
+  if (frage.art === 'auswahl') return frage.richtig.map((i) => frage.optionen[i]).join(' · ');
+  if (frage.art === 'wahr_falsch') return frage.richtig ? 'Stimmt' : 'Stimmt nicht';
+  if (frage.art === 'luecke') return (frage.loesungen || []).join(' · ');
+  return '';
 }
 
 // ---------- Zahlen und Status ----------
@@ -258,106 +343,142 @@ export function themaZahlen(thema, ks = LEER) {
     abgeschlossen, begonnen: abgeschlossen || gelesenIds.size > 0 || (ts.schritt || 0) > 0,
     karten: thema.karten.length, gewusst: 0, unsicher: 0, nicht: 0,
     fragen: thema.fragen.length, richtig: 0, beantwortet: 0, falschOffen: 0,
+    // Beherrschung (seit 09.12.2026): je Zustand neu / falsch / unsicher / sicher
+    fragenSicher: 0, fragenUnsicher: 0, fragenFalsch: 0, fragenNeu: 0,
+    kartenSicher: 0, kartenUnsicher: 0, kartenFalsch: 0, kartenNeu: 0,
   };
+  const FELD_F = { sicher: 'fragenSicher', unsicher: 'fragenUnsicher', falsch: 'fragenFalsch', neu: 'fragenNeu' };
+  const FELD_K = { sicher: 'kartenSicher', unsicher: 'kartenUnsicher', falsch: 'kartenFalsch', neu: 'kartenNeu' };
   for (const c of thema.karten) {
-    const b = ks.karten[schluessel(thema.id, c.id)] && ks.karten[schluessel(thema.id, c.id)].b;
+    const s = ks.karten[schluessel(thema.id, c.id)];
+    const b = s && s.b;
     if (b === 'gewusst') z.gewusst++;
     else if (b === 'unsicher') z.unsicher++;
     else if (b === 'nicht') z.nicht++;
+    z[FELD_K[kartenZustand(s)]]++;
   }
   for (const f of thema.fragen) {
     const s = ks.fragen[schluessel(thema.id, f.id)];
+    z[FELD_F[frageZustand(s)]]++;
     if (!s) continue;
     z.beantwortet++;
     if (s.zuletzt === 'richtig') z.richtig++;
     if (s.offen === true) z.falschOffen++;
   }
+  z.aufgaben = z.fragen + z.karten;
+  z.sicher = z.fragenSicher + z.kartenSicher;
+  z.nieGesehen = z.fragenNeu + z.kartenNeu;
+  z.offen = z.aufgaben - z.sicher;
   return z;
 }
 
-const anteil = (teil, ganz) => (ganz > 0 ? Math.min(1, teil / ganz) : null);
-const mittel = (werte) => {
-  const da = werte.filter((w) => w !== null);
-  return da.length ? da.reduce((a, b) => a + b, 0) / da.length : 0;
-};
-
-// Fortschritt eines Themas: Mittel aus gelesenen Abschnitten, gewussten Karten und zuletzt richtig beantworteten Fragen.
-export function themaFortschritt(z) {
-  return mittel([anteil(z.gelesen, z.abschnitte), anteil(z.gewusst, z.karten), anteil(z.richtig, z.fragen)]);
+// Fertig ist ein Thema erst, wenn alle Fragen und Karten sicher sind. Nur ein Thema ganz ohne Fragen und Karten
+// gilt mit dem Durchlesen als fertig (sonst gäbe es dort nichts zu prüfen).
+export function themaFertig(z) {
+  return z.aufgaben > 0 ? z.sicher === z.aufgaben : z.abgeschlossen;
 }
 
-export const STATUS_TEXT = { neu: 'Neu', aufbau: 'Im Aufbau', unsicher: 'Unsicher', gut: 'Gut gelernt' };
+const anteil = (teil, ganz) => (ganz > 0 ? Math.min(1, teil / ganz) : null);
+
+// Fortschritt eines Themas: Anteil der sicheren Fragen und Karten an allen. Lesen allein bringt keinen Fortschritt;
+// 100 % gibt es nur, wenn alles sicher ist.
+export function themaFortschritt(z) {
+  const a = anteil(z.sicher, z.aufgaben);
+  if (a !== null) return z.sicher < z.aufgaben ? Math.min(a, 0.99) : 1;
+  return z.abgeschlossen ? 1 : 0;
+}
+
+export const STATUS_TEXT = { neu: 'Neu', aufbau: 'Im Aufbau', unsicher: 'Unsicher', gut: 'Alles sicher' };
 
 export function themaStatus(z) {
+  if (themaFertig(z)) return 'gut';
   const aktiv = z.begonnen || z.gewusst + z.unsicher + z.nicht > 0 || z.beantwortet > 0;
   if (!aktiv) return 'neu';
   if (z.falschOffen > 0 || z.nicht > 0) return 'unsicher';
-  const kartenGut = z.karten === 0 || z.gewusst / z.karten >= 0.7;
-  const fragenGut = z.fragen === 0 || z.richtig / z.fragen >= 0.7;
-  return z.abgeschlossen && kartenGut && fragenGut ? 'gut' : 'aufbau';
+  return 'aufbau';
 }
 
+const SUMMEN = ['karten', 'gewusst', 'fragen', 'richtig', 'falschOffen', 'fragenSicher', 'fragenUnsicher', 'fragenFalsch', 'fragenNeu',
+  'kartenSicher', 'kartenUnsicher', 'kartenFalsch', 'kartenNeu', 'aufgaben', 'sicher', 'nieGesehen', 'offen'];
+
+// Summen über die Themen eines Kurses. themenGelesen = durchgelesen, themenFertig = alles sicher.
 export function kursZahlen(kurs, ks = LEER) {
-  const s = { themen: kurs.themen.length, themenFertig: 0, themenBegonnen: 0, karten: 0, gewusst: 0, fragen: 0, richtig: 0, falschOffen: 0 };
+  const s = { themen: kurs.themen.length, themenFertig: 0, themenGelesen: 0, themenBegonnen: 0 };
+  for (const k of SUMMEN) s[k] = 0;
   for (const t of kurs.themen) {
     const z = themaZahlen(t, ks);
-    if (z.abgeschlossen) s.themenFertig++;
+    if (z.abgeschlossen) s.themenGelesen++;
+    if (themaFertig(z)) s.themenFertig++;
     if (themaStatus(z) !== 'neu') s.themenBegonnen++;
-    s.karten += z.karten; s.gewusst += z.gewusst; s.fragen += z.fragen; s.richtig += z.richtig; s.falschOffen += z.falschOffen;
+    for (const k of SUMMEN) s[k] += z[k];
   }
   return s;
+}
+
+// Zahlen für ein Thema (themaId) oder den ganzen Kurs (null), z. B. für den Stand nach einer Abfragerunde.
+export function auswahlZahlen(kurs, ks = LEER, themaId = null) {
+  if (!themaId) return kursZahlen(kurs, ks);
+  const t = kurs.themen.find((x) => x.id === themaId);
+  return t ? themaZahlen(t, ks) : kursZahlen({ themen: [] }, ks);
 }
 
 // Ohne geladenen Kurs (z. B. Kurskarten): Zählung nur aus dem Index und dem Stand. Kann von der genauen Zählung
 // leicht abweichen, wenn im Stand Kennungen stehen, die es im Kurs nicht mehr gibt.
 export function kursZahlenAusIndex(eintrag, ks = LEER) {
   const werte = (o) => Object.values(o || {}).filter(istObjekt);
+  const fragenSicher = Math.min(eintrag.fragen, werte(ks.fragen).filter((f) => frageZustand(f) === 'sicher').length);
+  const kartenSicher = Math.min(eintrag.karten, werte(ks.karten).filter((c) => kartenZustand(c) === 'sicher').length);
+  const gesehen = Math.min(eintrag.fragen, werte(ks.fragen).filter((f) => frageZustand(f) !== 'neu').length)
+    + Math.min(eintrag.karten, werte(ks.karten).filter((c) => kartenZustand(c) !== 'neu').length);
   return {
-    themen: eintrag.themen, themenFertig: Math.min(eintrag.themen, werte(ks.themen).filter((t) => t.abgeschlossen).length),
-    themenBegonnen: Math.min(eintrag.themen, werte(ks.themen).length),
+    themen: eintrag.themen, themenGelesen: Math.min(eintrag.themen, werte(ks.themen).filter((t) => t.abgeschlossen).length),
+    themenFertig: null, themenBegonnen: Math.min(eintrag.themen, werte(ks.themen).length),
     karten: eintrag.karten, gewusst: Math.min(eintrag.karten, werte(ks.karten).filter((c) => c.b === 'gewusst').length),
     fragen: eintrag.fragen, richtig: Math.min(eintrag.fragen, werte(ks.fragen).filter((f) => f.zuletzt === 'richtig').length),
     falschOffen: werte(ks.fragen).filter((f) => f.offen === true).length,
+    fragenSicher, kartenSicher, aufgaben: eintrag.fragen + eintrag.karten, sicher: fragenSicher + kartenSicher,
+    nieGesehen: Math.max(0, eintrag.fragen + eintrag.karten - gesehen),
   };
 }
 
-// Fortschritt einer Prüfung: Mittel aus abgeschlossenen Themen, gewussten Karten und zuletzt richtig beantworteten Fragen.
+// Fortschritt einer Prüfung: Anteil der sicheren Fragen und Karten an allen. 100 % nur, wenn alles sicher ist.
+// Ein Kurs ganz ohne Fragen und Karten: Anteil der gelesenen Themen.
 export function kursFortschritt(z) {
-  return mittel([anteil(z.themenFertig, z.themen), anteil(z.gewusst, z.karten), anteil(z.richtig, z.fragen)]);
+  const a = anteil(z.sicher, z.aufgaben);
+  if (a !== null) return z.sicher < z.aufgaben ? Math.min(a, 0.99) : 1;
+  return anteil(z.themenGelesen, z.themen) || 0;
 }
 
 // ---------- Nächste Aktion ----------
 
 // Die eine empfohlene nächste Lernaktion samt Grund. null, wenn der Kurs keine Themen hat.
+// Weg: Thema lesen, dann alles zu diesem Thema abfragen, bis es sicher sitzt, dann das nächste Thema.
+// Sitzt alles, folgt die Gesamtprüfung.
 export function naechsteAktion(kurs, ks = LEER) {
   if (!kurs.themen.length) return null;
   const zahlen = kurs.themen.map((t) => ({ t, z: themaZahlen(t, ks) }));
 
-  const begonnen = zahlen.find(({ t, z }) => z.begonnen && !z.abgeschlossen && t.abschnitte.length > 0);
+  const begonnen = zahlen.find(({ t, z }) => z.begonnen && !z.abgeschlossen && t.abschnitte.length > 0 && !themaFertig(z));
   if (begonnen) return { art: 'lektion', themaId: begonnen.t.id, titel: begonnen.t.titel, knopf: 'Jetzt weitermachen', grund: 'Du hast dieses Thema begonnen. Wir machen dort weiter, wo du warst.' };
 
-  const falsch = falschListe(kurs, ks);
-  if (falsch.length) return { art: 'falsch', themaId: null, titel: falsch.length === 1 ? 'Eine Frage noch einmal üben' : `${falsch.length} Fragen noch einmal üben`, knopf: 'Jetzt üben', grund: 'Diese Fragen hast du zuletzt nicht richtig beantwortet. Genau dafür üben wir.' };
-
-  const neu = zahlen.find(({ t, z }) => !z.abgeschlossen && t.abschnitte.length > 0);
-  if (neu) return { art: 'lektion', themaId: neu.t.id, titel: neu.t.titel, knopf: 'Thema starten', grund: 'Das ist dein nächstes Thema im Lernstoff.' };
-
-  const karten = zahlen.find(({ z }) => z.karten > 0 && z.gewusst < z.karten);
-  if (karten) {
-    const offen = karten.z.karten - karten.z.gewusst;
-    return { art: 'karten', themaId: karten.t.id, titel: `Karteikarten: ${karten.t.titel}`, knopf: 'Karten üben', grund: offen === 1 ? 'Eine Karte sitzt hier noch nicht sicher.' : `${offen} Karten sitzen hier noch nicht sicher.` };
+  const offen = zahlen.find(({ z }) => !themaFertig(z));
+  if (offen) {
+    const { t, z } = offen;
+    // Noch nicht gelesen und noch nichts davon sicher: zuerst lesen. Wer schon Teile sicher kann, fragt direkt ab.
+    if (!z.abgeschlossen && t.abschnitte.length > 0 && z.sicher === 0) return { art: 'lektion', themaId: t.id, titel: t.titel, knopf: 'Thema starten', grund: 'Das ist dein nächstes Thema im Lernstoff. Danach fragst du alles dazu ab.' };
+    return { art: 'abfragen', themaId: t.id, titel: `Abfragen: ${t.titel}`, knopf: 'Jetzt abfragen',
+      grund: `${z.offen === 1 ? 'Eine Aufgabe sitzt' : `${z.offen} von ${z.aufgaben} Aufgaben sitzen`} hier noch nicht sicher${z.nieGesehen ? ` (${z.nieGesehen} noch nie gesehen)` : ''}. Gelernt ist das Thema erst, wenn alles sicher ist.` };
   }
 
-  const quiz = zahlen.find(({ z }) => z.fragen > 0 && z.beantwortet < z.fragen);
-  if (quiz) return { art: 'quiz', themaId: quiz.t.id, titel: `Quiz: ${quiz.t.titel}`, knopf: 'Quiz starten', grund: 'Zu diesem Thema hast du noch nicht alle Fragen beantwortet.' };
-
-  return { art: 'quiz', themaId: null, titel: 'Gemischtes Quiz zur Auffrischung', knopf: 'Quiz starten', grund: 'Du hast alles einmal bearbeitet. Ein gemischtes Quiz hält den Stoff frisch.' };
+  return { art: 'pruefung', themaId: null, titel: 'Gesamtprüfung', knopf: 'Prüfung starten', grund: 'Alle Fragen und Karten sitzen sicher. Teste dich jetzt ohne Hilfen über den ganzen Kurs.' };
 }
 
 export function aktionZiel(kursId, aktion) {
   const basis = `#/kurs/${kursId}`;
   const t = aktion.themaId ? encodeURIComponent(aktion.themaId) : 'alle';
   if (aktion.art === 'lektion') return `${basis}/thema/${t}`;
+  if (aktion.art === 'abfragen') return `${basis}/abfragen/${t}`;
+  if (aktion.art === 'pruefung') return `${basis}/pruefung`;
   if (aktion.art === 'falsch') return `${basis}/quiz/falsch`;
   if (aktion.art === 'karten') return `${basis}/karten/${t}`;
   return `${basis}/quiz/${t}`;

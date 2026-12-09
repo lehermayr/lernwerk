@@ -24,12 +24,14 @@ export async function zeigeQuizWahl(ziel, kursId) {
   const zeile = (href, titel, text) => h('li', {}, h('a', { class: 'themenzeile', href }, h('span', { class: 'themen-text' }, h('strong', {}, titel), h('span', { class: 'leise' }, text)), ikon('weiter')));
   ziel.replaceChildren(kopf,
     h('p', { class: 'unterzeile' }, 'Nach jeder Antwort siehst du die Lösung, die Begründung und die Quelle. Fehler kosten nichts.'),
-    h('div', { class: 'knoepfe' }, knopfLink(`${basis}/quiz/alle`, `Gemischtes Quiz (${Math.min(MAX, gesamt)} Fragen)`, 'haupt', 'weiter')),
+    h('p', { class: 'leise' }, `Ein Quiz ist eine kurze Runde mit ${MAX} Fragen. Um wirklich jede Frage und Karte sicher zu lernen, nimm „Alles abfragen“.`),
+    h('div', { class: 'knoepfe' }, knopfLink(`${basis}/quiz/alle`, `Gemischtes Quiz (${Math.min(MAX, gesamt)} Fragen)`, 'haupt', 'weiter'),
+      knopfLink(`${basis}/abfragen/alle`, 'Alles abfragen', 'ruhig', 'weiter')),
     h('h2', {}, 'Nach Thema'),
     h('ul', { class: 'themenliste' },
       kurs.themen.filter((t) => t.fragen.length).map((t) => {
         const z = themaZahlen(t, ks);
-        return zeile(`${basis}/quiz/${encodeURIComponent(t.id)}`, t.titel, `${z.richtig} von ${z.fragen} richtig`);
+        return zeile(`${basis}/quiz/${encodeURIComponent(t.id)}`, t.titel, `${z.fragenSicher} von ${z.fragen} sicher${z.fragenNeu ? ` · ${z.fragenNeu} noch nie gesehen` : ''}`);
       }),
       zeile(`${basis}/quiz/falsch`, 'Falsch beantwortet', falsch === 0 ? 'Gerade nichts offen' : falsch === 1 ? '1 Frage wartet' : `${falsch} Fragen warten`)));
 }

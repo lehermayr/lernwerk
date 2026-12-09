@@ -231,6 +231,12 @@ a.karte:active { transform: scale(.99); }
 .themen-nr { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--violett-hell); color: var(--violett-text); font-weight: 800; font-size: .95rem; }
 .themen-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .themen-stand { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.themen-eintrag { display: flex; align-items: center; }
+.themen-eintrag .themenzeile { flex: 1; min-width: 0; }
+.themen-sicher { font-size: .85rem; }
+.themen-abfragen { flex: none; margin-right: 14px; }
+.pruef-falsch { display: flex; flex-direction: column; gap: 8px; }
+.pruef-frage { font-weight: 700; font-size: 1.05rem; }
 
 .ohne-punkte { padding: 0; }
 .quellkarte { display: flex; gap: 14px; align-items: flex-start; }

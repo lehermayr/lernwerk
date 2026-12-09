@@ -2,13 +2,11 @@
 // Unsichere und nicht gewusste Karten kommen zuerst. Die Antwort erscheint nie von selbst.
 
 import { h, ikon } from './dom.js';
-import { lernKopf, quellenBlock, leer, zurueckLink, knopfLink } from './bausteine.js';
+import { lernKopf, leer, zurueckLink, knopfLink } from './bausteine.js';
 import { ladeKurs, DatenFehler } from './daten.js';
-import { holeStand, fuerKurs, verbucheHandlung, starteLernzeit, sichere } from './speicher.js';
-import { abbildungZu } from './schema.js';
-import { abbildungsKnopf } from './bildansicht.js';
-import { brauchtAbbildung } from './frage.js';
-import { alleKarten, markierteKarten, ordneKarten, bewerteKarte, markiereKarte, themaZahlen } from './logik.js';
+import { holeStand, fuerKurs, verbucheHandlung, starteLernzeit } from './speicher.js';
+import { baueKarte } from './karte.js';
+import { alleKarten, markierteKarten, ordneKarten, bewerteKarte, themaZahlen } from './logik.js';
 
 export async function zeigeKartenWahl(ziel, kursId) {
   const kurs = await ladeKurs(kursId);
@@ -23,18 +21,16 @@ export async function zeigeKartenWahl(ziel, kursId) {
   }
   const zeile = (href, titel, text) => h('li', {}, h('a', { class: 'themenzeile', href }, h('span', { class: 'themen-text' }, h('strong', {}, titel), h('span', { class: 'leise' }, text)), ikon('weiter')));
   ziel.replaceChildren(kopf,
-    h('p', { class: 'unterzeile' }, 'Karten, die noch nicht sitzen, kommen zuerst.'),
+    h('p', { class: 'unterzeile' }, 'Karten, die noch nicht sitzen, kommen zuerst. Sicher ist eine Karte, wenn du sie zweimal hintereinander gewusst hast.'),
     h('div', { class: 'knoepfe' }, knopfLink(`${basis}/karten/alle`, `Gemischt üben (${gesamt} Karten)`, 'haupt', 'weiter')),
     h('h2', {}, 'Nach Thema'),
     h('ul', { class: 'themenliste' },
       kurs.themen.filter((t) => t.karten.length).map((t) => {
         const z = themaZahlen(t, ks);
-        return zeile(`${basis}/karten/${encodeURIComponent(t.id)}`, t.titel, `${z.gewusst} von ${z.karten} gewusst`);
+        return zeile(`${basis}/karten/${encodeURIComponent(t.id)}`, t.titel, `${z.kartenSicher} von ${z.karten} sicher${z.kartenNeu ? ` · ${z.kartenNeu} noch nie gesehen` : ''}`);
       }),
       markiert ? zeile(`${basis}/karten/markiert`, 'Gemerkte Karten', markiert === 1 ? '1 Karte' : `${markiert} Karten`) : null));
 }
-
-const BEWERTUNG = [['nicht', 'Nicht gewusst', 'b-nicht'], ['unsicher', 'Unsicher', 'b-unsicher'], ['gewusst', 'Gewusst', 'b-gewusst']];
 
 export async function zeigeKarten(ziel, kursId, wahl) {
   const kurs = await ladeKurs(kursId);
@@ -61,35 +57,7 @@ export async function zeigeKarten(ziel, kursId, wahl) {
       if (i >= reihe.length) return ende();
       const e = reihe[i];
       const istWiederholung = i >= geplant;
-      const gemerkt = () => { const s = holeStand().kurse[kursId]; return !!(s && s.karten[e.key] && s.karten[e.key].markiert); };
-      const merken = h('button', { type: 'button', class: 'knopf klein ruhig merken', 'aria-pressed': String(gemerkt()), onclick: () => {
-        const an = !gemerkt();
-        markiereKarte(fuerKurs(kursId), e.key, an);
-        sichere();
-        merken.setAttribute('aria-pressed', String(an));
-        merkText.textContent = an ? 'Gemerkt' : 'Merken';
-      } }, ikon('stern'));
-      const merkText = h('span', {}, gemerkt() ? 'Gemerkt' : 'Merken');
-      merken.append(merkText);
       const kopf = lernKopf({ zurueck: `${basis}/karten`, zurueckText: 'Karteikarten', ueber, schritt: Math.min(i + 1, geplant), von: geplant, einheit: 'Karte' });
-      const zeile = h('div', { class: 'karten-zeile' }, h('span', { class: 'kleintitel' }, istWiederholung ? 'Noch einmal' : e.thema.titel), merken);
-      const flaeche = h('div', { class: 'lernkarte-platz' });
-      const abbildung = abbildungZu(kurs, e.karte.abbildung);
-      const bildVorne = abbildung && brauchtAbbildung(e.karte.vorne);
-      const leiste = h('div', { class: 'aktionsleiste' });
-
-      const wende = () => {
-        flaeche.replaceChildren(h('div', { class: 'lernkarte gewendet' },
-          h('p', { class: 'lernkarte-frage' }, e.karte.vorne),
-          h('p', { class: 'kleintitel' }, 'Antwort'),
-          h('p', { class: 'lernkarte-antwort text', tabindex: -1 }, e.karte.hinten),
-          abbildung ? h('div', { class: 'bild-zur-aufgabe' }, abbildungsKnopf(abbildung)) : null,
-          quellenBlock(kurs, e.karte.quellen)));
-        leiste.replaceChildren(h('p', { class: 'leiste-frage', id: 'bew-frage' }, 'Wie gut hast du es gewusst?'),
-          h('div', { class: 'bewertung', role: 'group', 'aria-labelledby': 'bew-frage' }, BEWERTUNG.map(([wert, text, klasse]) =>
-            h('button', { type: 'button', class: 'knopf ' + klasse, 'data-bewertung': wert, onclick: () => bewerten(wert) }, text))));
-        flaeche.querySelector('.lernkarte-antwort').focus({ preventScroll: true });
-      };
       const bewerten = (wert) => {
         bewerteKarte(fuerKurs(kursId), e.key, wert);
         verbucheHandlung(kursId);
@@ -99,12 +67,8 @@ export async function zeigeKarten(ziel, kursId, wahl) {
         i++;
         zeig();
       };
-
-      flaeche.append(h('button', { type: 'button', class: 'lernkarte vorne', 'aria-label': `Frage: ${e.karte.vorne}. Tippen, um die Karte zu wenden.`, onclick: wende },
-        h('span', { class: 'lernkarte-text' }, e.karte.vorne), h('span', { class: 'lernkarte-tipp' }, 'Erst überlegen, dann wenden')));
-      leiste.append(h('button', { type: 'button', class: 'knopf haupt breit', 'data-pruef': 'wenden', onclick: wende }, 'Antwort zeigen'));
-      const bildZeile = bildVorne ? h('div', { class: 'bild-zur-aufgabe karte-vorne-bild' }, abbildungsKnopf(abbildung, 'Abbildung zur Karte ansehen')) : null;
-      ziel.replaceChildren(...[kopf, h('h1', { class: 'nur-vorlesen', tabindex: -1 }, `Karte ${Math.min(i + 1, geplant)} von ${geplant}`), zeile, flaeche, bildZeile, leiste].filter(Boolean));
+      ziel.replaceChildren(kopf, h('h1', { class: 'nur-vorlesen', tabindex: -1 }, `Karte ${Math.min(i + 1, geplant)} von ${geplant}`),
+        ...baueKarte({ kurs, kursId, e, ueberschrift: istWiederholung ? 'Noch einmal' : e.thema.titel, beiBewertung: bewerten }));
       window.scrollTo(0, 0);
       return undefined;
     }

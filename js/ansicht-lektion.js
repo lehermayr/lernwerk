@@ -1,13 +1,12 @@
 // Lerneinheit eines Themas in kurzen Schritten: Lernziele, Abschnitte (drei Erklärstufen), Zusammenfassung,
-// kurzer aktiver Abruf, Abschluss. Der Schritt wird gemerkt, damit man nach einer Pause an derselben Stelle weitermacht.
+// Abschluss mit dem Weg in „Alles abfragen“ zu diesem Thema. Der Schritt wird gemerkt, damit man nach einer Pause an derselben Stelle weitermacht.
 
 import { h, ikon } from './dom.js';
-import { lernKopf, quellenBlock, knopfLink } from './bausteine.js';
-import { baueFrage } from './frage.js';
+import { lernKopf, quellenBlock, knopfLink, bestandListe, aufgabenText, sicherMal } from './bausteine.js';
 import { abbildungsReihe } from './bildansicht.js';
 import { ladeKurs, DatenFehler } from './daten.js';
 import { holeStand, fuerKurs, sichere, verbucheHandlung, starteLernzeit, setzeStufe } from './speicher.js';
-import { STUFEN, merkeSchritt, merkeGelesen, schliesseThemaAb, verbucheAntwort, waehleFragen, alleFragen, themaZahlen } from './logik.js';
+import { STUFEN, merkeSchritt, merkeGelesen, schliesseThemaAb, themaZahlen, themaFertig } from './logik.js';
 import { leseMinuten } from './format.js';
 
 const STUFEN_TEXT = { einfach: 'Ganz einfach', beispiel: 'Mit Beispiel', genauer: 'Genauer' };
@@ -47,11 +46,12 @@ export async function zeigeLektion(ziel, kursId, themaId) {
   if (nr < 0) throw new DatenFehler('fehlt', 'Dieses Thema gibt es in dieser Prüfung nicht (mehr).');
   const thema = kurs.themen[nr];
   const basis = `#/kurs/${kursId}`;
+  // Nach dem Lesen führt die Lerneinheit in „Alles abfragen“ zu diesem Thema: Gelernt ist es erst, wenn alles sicher sitzt.
   const schritte = [{ art: 'ziele' }, ...thema.abschnitte.map((a) => ({ art: 'abschnitt', a })),
-    ...(thema.zusammenfassung.length ? [{ art: 'zusammenfassung' }] : []), ...(thema.fragen.length ? [{ art: 'abruf' }] : [])];
+    ...(thema.zusammenfassung.length ? [{ art: 'zusammenfassung' }] : [])];
   const vorher = holeStand().kurse[kursId];
   const gemerkt = vorher && vorher.themen[themaId] && !vorher.themen[themaId].abgeschlossen ? Number(vorher.themen[themaId].schritt) || 0 : 0;
-  let abruf = null;      // { fragen, i, richtig }
+  const abfragen = `${basis}/abfragen/${encodeURIComponent(themaId)}`;
   starteLernzeit();
 
   const kopf = (i, zusatz) => lernKopf({ zurueck: basis, ueber: `${kurs.titel} · Thema ${nr + 1} von ${kurs.themen.length}`, schritt: i + 1, von: schritte.length, ...zusatz });
@@ -67,56 +67,57 @@ export async function zeigeLektion(ziel, kursId, themaId) {
   function geh(i) {
     if (i >= schritte.length) return fertig();
     const s = schritte[i];
-    if (s.art !== 'abruf') abruf = null;
     merkeSchritt(fuerKurs(kursId), themaId, i);
     verbucheHandlung(kursId);
     if (s.art === 'ziele') {
       const minuten = leseMinuten(thema.abschnitte.map((a) => a.einfach));
+      const z = themaZahlen(thema, fuerKurs(kursId));
       return zeichne(kopf(i),
         h('p', { class: 'kleintitel' }, `Thema ${nr + 1} · ca. ${minuten} Min.`),
         h('h1', { tabindex: -1 }, thema.titel),
         thema.kurz ? h('p', { class: 'unterzeile' }, thema.kurz) : null,
-        thema.lernziele.length ? h('section', { class: 'karte ziele', 'aria-label': 'Lernziele' }, h('h2', {}, ikon('ziel'), 'Das kannst du danach'), h('ul', {}, thema.lernziele.map((z) => h('li', {}, z)))) : null,
-        leiste(h('button', { type: 'button', class: 'knopf haupt breit', 'data-pruef': 'weiter', onclick: () => geh(i + 1) }, 'Los geht’s', ikon('weiter'))));
+        thema.lernziele.length ? h('section', { class: 'karte ziele', 'aria-label': 'Lernziele' }, h('h2', {}, ikon('ziel'), 'Das kannst du danach'), h('ul', {}, thema.lernziele.map((x) => h('li', {}, x)))) : null,
+        z.aufgaben ? h('p', { class: 'leise', 'data-pruef': 'lektion-umfang' }, `Nach dem Lesen fragst du alle ${aufgabenText(z)} zu diesem Thema ab. Gelernt ist es, wenn jede ${sicherMal()} hintereinander richtig war. Jetzt sicher: ${z.sicher} von ${z.aufgaben}.`) : null,
+        leiste(z.abgeschlossen && z.aufgaben && !themaFertig(z) ? knopfLink(abfragen, 'Gleich abfragen', 'ruhig') : null,
+          h('button', { type: 'button', class: 'knopf haupt breit', 'data-pruef': 'weiter', onclick: () => geh(i + 1) }, 'Los geht’s', ikon('weiter'))));
     }
     if (s.art === 'abschnitt') {
       return zeichne(kopf(i), h('p', { class: 'kleintitel' }, thema.titel), abschnittAnsicht(kurs, s.a),
         leiste(zurueckKnopf(i), h('button', { type: 'button', class: 'knopf haupt breit', 'data-pruef': 'weiter', onclick: () => { merkeGelesen(fuerKurs(kursId), themaId, s.a.id); geh(i + 1); } }, 'Verstanden, weiter', ikon('weiter'))));
     }
-    if (s.art === 'zusammenfassung') {
-      return zeichne(kopf(i), h('p', { class: 'kleintitel' }, thema.titel), h('h1', { tabindex: -1 }, 'Das Wichtigste in Kürze'),
-        h('ul', { class: 'merksaetze' }, thema.zusammenfassung.map((m) => h('li', {}, ikon('haken'), h('span', {}, m)))),
-        leiste(zurueckKnopf(i), h('button', { type: 'button', class: 'knopf haupt breit', 'data-pruef': 'weiter', onclick: () => geh(i + 1) }, thema.fragen.length ? 'Weiter zu den Fragen' : 'Thema abschließen', ikon('weiter'))));
-    }
-    // Aktiver Abruf: zwei bis drei Fragen dieses Themas.
-    if (!abruf) abruf = { fragen: waehleFragen(alleFragen(kurs, themaId), fuerKurs(kursId), 3), i: 0, richtig: 0 };
-    const e = abruf.fragen[abruf.i];
-    const letzte = abruf.i === abruf.fragen.length - 1;
-    return zeichne(kopf(i), h('p', { class: 'kleintitel' }, `Kurz abrufen · Frage ${abruf.i + 1} von ${abruf.fragen.length}`),
-      h('h1', { class: 'nur-vorlesen', tabindex: -1 }, `Frage ${abruf.i + 1} von ${abruf.fragen.length}`),
-      baueFrage({ kurs, frage: e.frage, weiterText: letzte ? 'Thema abschließen' : 'Nächste Frage',
-        beiAntwort: (richtig) => { if (richtig) abruf.richtig++; verbucheAntwort(fuerKurs(kursId), e.key, richtig); verbucheHandlung(kursId); },
-        beiWeiter: () => { if (letzte) return fertig(); abruf.i++; return geh(i); } }));
+    // Zusammenfassung (letzter Schritt)
+    return zeichne(kopf(i), h('p', { class: 'kleintitel' }, thema.titel), h('h1', { tabindex: -1 }, 'Das Wichtigste in Kürze'),
+      h('ul', { class: 'merksaetze' }, thema.zusammenfassung.map((m) => h('li', {}, ikon('haken'), h('span', {}, m)))),
+      leiste(zurueckKnopf(i), h('button', { type: 'button', class: 'knopf haupt breit', 'data-pruef': 'weiter', onclick: () => geh(i + 1) }, 'Gelesen, weiter', ikon('weiter'))));
   }
 
+  // Gelesen. Gelernt ist das Thema erst, wenn alle Fragen und Karten sicher sind: Der Hauptweg führt in die Abfrage.
   function fertig() {
     const ks = fuerKurs(kursId);
     schliesseThemaAb(ks, themaId);
     verbucheHandlung(kursId);
     sichere();
-    const naechstes = kurs.themen.slice(nr + 1).concat(kurs.themen.slice(0, nr)).find((t) => !themaZahlen(t, ks).abgeschlossen && t.abschnitte.length);
-    const ergebnis = abruf ? (abruf.richtig === abruf.fragen.length ? `Du hast alle ${abruf.fragen.length} Fragen richtig beantwortet.` : `Du hast ${abruf.richtig} von ${abruf.fragen.length} Fragen richtig beantwortet. Die anderen kannst du später noch einmal üben.`) : null;
+    const z = themaZahlen(thema, ks);
+    const sitzt = themaFertig(z);
+    const naechstes = kurs.themen.slice(nr + 1).concat(kurs.themen.slice(0, nr)).find((t) => !themaFertig(themaZahlen(t, ks)));
+    const weiterNaechstes = naechstes
+      ? (!themaZahlen(naechstes, ks).abgeschlossen && naechstes.abschnitte.length
+        ? [`${basis}/thema/${encodeURIComponent(naechstes.id)}`, `Weiter: ${naechstes.titel}`]
+        : [`${basis}/abfragen/${encodeURIComponent(naechstes.id)}`, `Weiter abfragen: ${naechstes.titel}`])
+      : [`${basis}/pruefung`, 'Zur Gesamtprüfung'];
     zeichne(lernKopf({ zurueck: basis, ueber: kurs.titel }),
       h('section', { class: 'abschluss' },
-        h('div', { class: 'abschluss-bild', 'aria-hidden': 'true' }, ikon('haken')),
-        h('h1', { tabindex: -1 }, 'Thema abgeschlossen'),
-        h('p', { class: 'unterzeile' }, `Gut gemacht. „${thema.titel}“ ist gelesen.`),
-        ergebnis ? h('p', {}, ergebnis) : null),
+        h('div', { class: 'abschluss-bild', 'aria-hidden': 'true' }, ikon('buch')),
+        h('h1', { tabindex: -1 }, 'Thema gelesen'),
+        h('p', { class: 'unterzeile', 'data-pruef': 'lektion-fertig' }, !z.aufgaben ? `Gut gemacht. „${thema.titel}“ ist gelesen. Zu diesem Thema gibt es nichts abzufragen.`
+          : sitzt ? `Gut gemacht. „${thema.titel}“ sitzt schon sicher: Alle ${aufgabenText(z)} hast du ${sicherMal()} hintereinander richtig.`
+            : `Gelernt ist „${thema.titel}“ erst, wenn alle ${aufgabenText(z)} sicher sitzen. Frag jetzt alles dazu ab.`),
+        z.aufgaben && !sitzt ? bestandListe(z) : null),
       h('div', { class: 'knoepfe spalte' },
-        naechstes ? knopfLink(`${basis}/thema/${encodeURIComponent(naechstes.id)}`, `Weiter: ${naechstes.titel}`, 'haupt breit', 'weiter') : null,
-        thema.karten.length ? knopfLink(`${basis}/karten/${encodeURIComponent(themaId)}`, 'Karteikarten zu diesem Thema', naechstes ? 'ruhig breit' : 'haupt breit') : null,
+        z.aufgaben && !sitzt
+          ? knopfLink(abfragen, z.offen === 1 ? 'Jetzt abfragen (1 Aufgabe)' : `Jetzt alles abfragen (${z.offen} Aufgaben)`, 'haupt breit', 'weiter')
+          : knopfLink(weiterNaechstes[0], weiterNaechstes[1], 'haupt breit', 'weiter'),
         knopfLink(basis, 'Zur Prüfung', 'ruhig breit')));
-    abruf = null;
   }
 
   geh(Math.min(Math.max(0, gemerkt), schritte.length - 1));

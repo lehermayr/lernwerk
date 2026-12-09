@@ -4,13 +4,14 @@
 // Abbildungen (data/bild-*.bin, verschlüsselt) liegen in einem eigenen Speicher, der App-Aktualisierungen übersteht.
 // Die Prüfungsübersicht füllt ihn mit „Abbildungen für unterwegs laden“; jedes online angesehene Bild kommt auch hinein.
 
-const VERSION = 'lernwerk-v1';
+const VERSION = 'lernwerk-v2';
 const BILDER = 'lernwerk-bilder-v1';
 const HUELLE = [
   './', 'index.html', 'app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
   'js/main.js', 'js/dom.js', 'js/bausteine.js', 'js/format.js', 'js/logik.js', 'js/schema.js', 'js/daten.js', 'js/speicher.js', 'js/tresor.js', 'js/frage.js',
   'js/ansicht-anmeldung.js', 'js/ansicht-start.js', 'js/ansicht-pruefungen.js', 'js/ansicht-lektion.js', 'js/ansicht-karten.js', 'js/ansicht-quiz.js',
   'js/ansicht-fortschritt.js', 'js/ansicht-profil.js', 'js/bildansicht.js',
+  'js/karte.js', 'js/ansicht-abfragen.js', 'js/ansicht-gesamtpruefung.js',
 ];
 const FRIST_MS = 6000;
 const IST_BILD = /\/data\/bild-[a-z0-9]+-[a-z0-9]+\.bin$/;

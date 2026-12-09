@@ -1,10 +1,10 @@
 // Prüfungen: Kurskarten, die Übersicht einer Prüfung, die Themenliste und „Quellen und Hinweise“.
 
 import { h, ikon } from './dom.js';
-import { balken, ring, statusMarke, leer, zurueckLink, quelleName, seitenText } from './bausteine.js';
+import { balken, ring, statusMarke, leer, zurueckLink, quelleName, seitenText, bestandListe, aufgabenText, sicherMal } from './bausteine.js';
 import { ladeIndex, ladeKurs, bilderStand, ladeBilderFuerUnterwegs } from './daten.js';
 import { holeStand, sichere } from './speicher.js';
-import { kursZahlen, kursZahlenAusIndex, kursFortschritt, themaZahlen, themaStatus, themaFortschritt, naechsteAktion, aktionZiel, ordneKurse, falschListe } from './logik.js';
+import { kursZahlen, kursZahlenAusIndex, kursFortschritt, themaZahlen, themaStatus, themaFortschritt, themaFertig, naechsteAktion, aktionZiel, ordneKurse, falschListe } from './logik.js';
 import { datumLang, tageBis, tageText, prozent, groesseText } from './format.js';
 
 const terminText = (datum) => (datum ? `Prüfung am ${datumLang(datum)} · ${tageText(tageBis(datum))}` : 'Noch kein Termin');
@@ -39,14 +39,19 @@ export async function zeigePruefungen(ziel) {
     h('p', { class: 'leise' }, `Stand der Daten: ${datumLang(index.stand) || 'unbekannt'}. Neue Fassungen holt die App, sobald du online bist.`));
 }
 
+// Je Thema: Lesen (die ganze Zeile) und Abfragen (eigener Knopf). „Alles sicher“ erst, wenn alle Fragen und Karten sitzen.
 function themenListe(kurs, ks) {
   return h('ol', { class: 'themenliste' }, kurs.themen.map((t, i) => {
     const z = themaZahlen(t, ks);
-    return h('li', {}, h('a', { class: 'themenzeile', href: `#/kurs/${kurs.id}/thema/${encodeURIComponent(t.id)}`, 'data-thema': t.id },
+    const stand = [z.fragen ? `Fragen ${z.fragenSicher}/${z.fragen}` : null, z.karten ? `Karten ${z.kartenSicher}/${z.karten}` : null].filter(Boolean).join(' · ');
+    return h('li', { class: 'themen-eintrag' }, h('a', { class: 'themenzeile', href: `#/kurs/${kurs.id}/thema/${encodeURIComponent(t.id)}`, 'data-thema': t.id },
       h('span', { class: 'themen-nr', 'aria-hidden': 'true' }, i + 1),
       h('span', { class: 'themen-text' }, h('strong', {}, t.titel), t.kurz ? h('span', { class: 'leise' }, t.kurz) : null,
-        h('span', { class: 'themen-stand' }, statusMarke(themaStatus(z)), h('span', { class: 'leise' }, prozent(themaFortschritt(z))))),
-      ikon('weiter')));
+        h('span', { class: 'themen-stand' }, statusMarke(themaStatus(z)), h('span', { class: 'leise' }, prozent(themaFortschritt(z)))),
+        stand ? h('span', { class: 'leise themen-sicher' }, `${stand} sicher${z.abgeschlossen ? ' · gelesen' : ''}`) : null)),
+      z.aufgaben && !themaFertig(z)
+        ? h('a', { class: 'knopf klein ruhig themen-abfragen', href: `#/kurs/${kurs.id}/abfragen/${encodeURIComponent(t.id)}`, 'data-abfragen': t.id, 'aria-label': `${t.titel} abfragen` }, 'Abfragen')
+        : null);
   }));
 }
 
@@ -128,21 +133,21 @@ export async function zeigeKurs(ziel, id) {
       h('h1', { tabindex: -1 }, kurs.titel),
       h('p', { class: 'unterzeile' }, terminText(kurs.pruefungsdatum))),
     neueFassung ? h('p', { class: 'kasten k-hinweis', role: 'status' }, h('strong', {}, 'Neue Fassung geladen. '), `Diese Prüfung wurde überarbeitet (Version ${kurs.version}). Dein Fortschritt bleibt erhalten.`) : null,
-    h('section', { class: 'karte standkarte', 'aria-label': 'Fortschritt' }, ring(anteil),
-      h('div', {}, h('strong', {}, 'Dein Lernfortschritt'),
-        h('ul', { class: 'standliste' },
-          h('li', {}, `${z.themenFertig} von ${z.themen} Themen gelesen`),
-          h('li', {}, `${z.gewusst} von ${z.karten} Karten gewusst`),
-          h('li', {}, `${z.richtig} von ${z.fragen} Fragen richtig`)))),
+    h('section', { class: 'karte standkarte', 'aria-label': 'Lernstand' }, ring(anteil),
+      h('div', {}, h('strong', {}, 'So viel sitzt sicher'),
+        bestandListe(z, `${z.themenGelesen} von ${z.themen} Themen gelesen, ${z.themenFertig} ganz sicher`))),
     aktion ? h('section', { class: 'karte empfehlung', 'aria-labelledby': 'empf-titel' },
       h('p', { class: 'kleintitel' }, 'Empfohlen als Nächstes'), h('h2', { id: 'empf-titel' }, aktion.titel), h('p', {}, aktion.grund),
       h('a', { class: 'knopf haupt', href: aktionZiel(id, aktion), 'data-pruef': 'empfehlung' }, aktion.knopf, ikon('weiter'))) : null,
     h('section', { 'aria-labelledby': 'wege-titel' }, h('h2', { id: 'wege-titel' }, 'So kannst du lernen'),
+      h('p', { class: 'leise' }, `Gelernt ist der Stoff, wenn alle ${aufgabenText(z)} sicher sitzen, jede ${sicherMal()} hintereinander richtig. Lesen allein zählt noch nicht.`),
       h('div', { class: 'wege' },
         weg(`#/kurs/${id}/lernstoff`, 'buch', 'Lernstoff', 'Themen einfach erklärt'),
+        weg(`#/kurs/${id}/abfragen/alle`, 'ziel', 'Alles abfragen', z.offen === 0 ? 'Alles sitzt sicher' : `Noch ${z.offen} nicht sicher`),
         weg(`#/kurs/${id}/karten`, 'karten', 'Karteikarten', 'Wiederholen und merken'),
-        weg(`#/kurs/${id}/quiz`, 'quiz', 'Quiz', 'Wissen direkt testen'),
-        weg(`#/kurs/${id}/quiz/falsch`, 'wiederholen', 'Falsch beantwortet', falsch === 0 ? 'Gerade nichts offen' : falsch === 1 ? '1 Frage wartet' : `${falsch} Fragen warten`))),
+        weg(`#/kurs/${id}/quiz`, 'quiz', 'Quiz', 'Kurze Runde zwischendurch'),
+        weg(`#/kurs/${id}/quiz/falsch`, 'wiederholen', 'Falsch beantwortet', falsch === 0 ? 'Gerade nichts offen' : falsch === 1 ? '1 Frage wartet' : `${falsch} Fragen warten`),
+        weg(`#/kurs/${id}/pruefung`, 'haken', 'Gesamtprüfung', 'Der ganze Kurs ohne Hilfen'))),
     h('section', { 'aria-labelledby': 'themen-titel' }, h('h2', { id: 'themen-titel' }, 'Themen'), themenListe(kurs, ks)),
     kurs.abbildungen.length ? bilderKarte(kurs) : null,
     h('a', { class: 'karte reihe', href: `#/kurs/${id}/quellen` }, h('span', { class: 'weg-bild', 'aria-hidden': 'true' }, ikon('quelle')),
@@ -153,7 +158,7 @@ export async function zeigeKurs(ziel, id) {
 export async function zeigeLernstoff(ziel, id) {
   const kurs = await ladeKurs(id);
   ziel.replaceChildren(kursKopf(kurs, `#/kurs/${id}`, 'Zur Prüfung', 'Lernstoff'),
-    h('p', { class: 'unterzeile' }, 'Wähl ein Thema. Jedes Thema ist in kurze Schritte geteilt und endet mit ein paar Fragen.'),
+    h('p', { class: 'unterzeile' }, 'Wähl ein Thema. Jedes Thema ist in kurze Schritte geteilt. Danach fragst du alles dazu ab, bis es sicher sitzt.'),
     themenListe(kurs, holeStand().kurse[id]));
 }
 
