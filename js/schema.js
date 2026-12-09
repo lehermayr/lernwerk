@@ -20,6 +20,9 @@ function richteAbbildung(b) {
 }
 const richteAbbildungen = (roh) => liste(roh).map(richteAbbildung).filter(Boolean);
 const verweis = (w) => (BILD_ID.test(txt(w)) ? w : null);
+// Besonders wichtig (seit 10.12.2026, optional): nur ein echtes true zählt; rote Sätze sind Texte.
+const wichtig = (w) => w === true;
+const rot = (w) => liste(w).filter((t) => typeof t === 'string' && t.trim() !== '').map((t) => t.trim());
 
 // null = passt. 'format' = kein brauchbares Objekt. 'schema' = unbekannte Fassung des Datenvertrags.
 export function pruefeSchema(obj) {
@@ -55,7 +58,7 @@ function richteQuellen(roh) {
 
 function richteFrage(f) {
   if (!f || !txt(f.id) || !txt(f.frage)) return null;
-  const basis = { id: txt(f.id), art: f.art, frage: txt(f.frage), begruendung: txt(f.begruendung), schwierigkeit: zahl(f.schwierigkeit, 1), quellen: richteQuellen(f.quellen), abbildung: verweis(f.abbildung) };
+  const basis = { id: txt(f.id), art: f.art, frage: txt(f.frage), begruendung: txt(f.begruendung), schwierigkeit: zahl(f.schwierigkeit, 1), quellen: richteQuellen(f.quellen), abbildung: verweis(f.abbildung), wichtig: wichtig(f.wichtig) };
   if (f.art === 'auswahl') {
     const optionen = liste(f.optionen).map(txt);
     const richtig = [...new Set(liste(f.richtig).map(Number))].filter((i) => Number.isInteger(i) && i >= 0 && i < optionen.length);
@@ -81,7 +84,7 @@ function richteAbschnitt(a) {
     id: txt(a.id), titel: txt(a.titel), einfach: txt(a.einfach), beispiel: txt(a.beispiel), genauer: txt(a.genauer),
     begriffe: liste(a.begriffe).filter((b) => b && txt(b.begriff)).map((b) => ({ begriff: txt(b.begriff), erklaerung: txt(b.erklaerung) })),
     merkhilfe: m, ergaenzung: a.ergaenzung === true, pruefen: a.pruefen === true, quellen: richteQuellen(a.quellen),
-    abbildungen: richteAbbildungen(a.abbildungen),
+    abbildungen: richteAbbildungen(a.abbildungen), rot: rot(a.rot),
   };
 }
 
@@ -92,7 +95,7 @@ function richteThema(t, platz) {
     lernziele: liste(t.lernziele).map(txt).filter(Boolean),
     abschnitte: liste(t.abschnitte).map(richteAbschnitt).filter(Boolean),
     zusammenfassung: liste(t.zusammenfassung).map(txt).filter(Boolean),
-    karten: liste(t.karten).filter((c) => c && txt(c.id) && txt(c.vorne)).map((c) => ({ id: txt(c.id), vorne: txt(c.vorne), hinten: txt(c.hinten), quellen: richteQuellen(c.quellen), abbildung: verweis(c.abbildung) })),
+    karten: liste(t.karten).filter((c) => c && txt(c.id) && txt(c.vorne)).map((c) => ({ id: txt(c.id), vorne: txt(c.vorne), hinten: txt(c.hinten), quellen: richteQuellen(c.quellen), abbildung: verweis(c.abbildung), wichtig: wichtig(c.wichtig) })),
     fragen: liste(t.fragen).map(richteFrage).filter(Boolean),
   };
 }

@@ -89,7 +89,7 @@ export async function zeigeProfil(ziel) {
       const code = await tresor.alsTextCode(datei);
       const tag = new Date().toISOString().slice(0, 10);
       const feldCode = code ? h('textarea', { class: 'code-feld', readonly: true, rows: 4, 'aria-label': 'Code zum Kopieren', 'data-pruef': 'ue-code' }, code) : null;
-      uebertragInhalt.replaceChildren(
+      uebertragInhalt.replaceChildren(...[          // ohne Code: null wegfiltern, sonst stünde „null“ als Text da
         h('button', { type: 'button', class: 'knopf haupt', 'data-pruef': 'ue-speichern', onclick: () => {
           ladeHerunter(`lernwerk-konto-${tag}.json`, JSON.stringify(datei));
           melde('Die Übertragungsdatei wurde gespeichert. Sie ist mit deinem Passwort verschlüsselt.');
@@ -98,7 +98,7 @@ export async function zeigeProfil(ziel) {
         code ? h('div', { class: 'feld' }, h('p', {}, 'Code kopieren und am anderen Gerät einfügen, zum Beispiel über eine Nachricht an dich selbst:'), feldCode,
           h('button', { type: 'button', class: 'knopf ruhig klein', onclick: async () => {
             try { await navigator.clipboard.writeText(code); melde('Der Code ist kopiert.'); } catch (e) { feldCode.focus(); feldCode.select(); melde('Markiert. Kopier ihn jetzt mit Strg+C oder „Kopieren“.'); }
-          } }, 'Code kopieren')) : h('p', { class: 'leise' }, 'Dein Fortschritt ist für einen Code zum Kopieren zu groß. Nimm die Datei.'));
+          } }, 'Code kopieren')) : h('p', { class: 'leise' }, 'Dein Fortschritt ist für einen Code zum Kopieren zu groß. Nimm die Datei.')].filter(Boolean));
     } catch (e) {
       uebertragInhalt.replaceChildren(h('p', { class: 'meldung schlecht' }, e.message || 'Das hat nicht geklappt.'));
     }

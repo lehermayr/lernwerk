@@ -11,7 +11,7 @@ import { zeigePruefungen, zeigeKurs, zeigeLernstoff, zeigeQuellen } from './ansi
 import { zeigeLektion } from './ansicht-lektion.js';
 import { zeigeKartenWahl, zeigeKarten } from './ansicht-karten.js';
 import { zeigeQuizWahl, zeigeQuiz } from './ansicht-quiz.js';
-import { zeigeAbfrage } from './ansicht-abfragen.js';
+import { zeigeAbfrage, zeigeWichtigAbfrage } from './ansicht-abfragen.js';
 import { zeigePruefungWahl, zeigePruefung } from './ansicht-gesamtpruefung.js';
 import { zeigeFortschritt } from './ansicht-fortschritt.js';
 import { zeigeProfil } from './ansicht-profil.js';
@@ -30,6 +30,7 @@ const ROUTEN = [
   [new RegExp(`^/kurs/${K}/quiz$`), zeigeQuizWahl, 'pruefungen', false],
   [new RegExp(`^/kurs/${K}/quiz/([^/]+)$`), zeigeQuiz, 'pruefungen', true],
   [new RegExp(`^/kurs/${K}/abfragen/([^/]+)$`), zeigeAbfrage, 'pruefungen', true],
+  [new RegExp(`^/kurs/${K}/wichtig$`), zeigeWichtigAbfrage, 'pruefungen', true],
   [new RegExp(`^/kurs/${K}/pruefung$`), zeigePruefungWahl, 'pruefungen', false],
   [new RegExp(`^/kurs/${K}/pruefung/(alle|[0-9]+)$`), zeigePruefung, 'pruefungen', true],
   [/^\/fortschritt$/, zeigeFortschritt, 'fortschritt', false],

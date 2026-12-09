@@ -9,21 +9,27 @@ import { baueFrage } from './frage.js';
 import { baueKarte } from './karte.js';
 import { ladeKurs, DatenFehler } from './daten.js';
 import { holeStand, fuerKurs, verbucheHandlung, starteLernzeit } from './speicher.js';
-import { abfrageRunde, auswahlZahlen, themaZahlen, themaFertig, kursFortschritt, themaFortschritt, verbucheAntwort, bewerteKarte, RUNDE } from './logik.js';
+import { abfrageRunde, auswahlZahlen, kursZahlen, themaZahlen, themaFertig, kursFortschritt, themaFortschritt, verbucheAntwort, bewerteKarte, wichtigerTeil, RUNDE } from './logik.js';
 import { prozent } from './format.js';
 
 // So oft kommt eine falsch beantwortete Aufgabe in derselben Runde höchstens wieder.
 const MAX_WIEDER = 2;
 
-export async function zeigeAbfrage(ziel, kursId, wahl) {
+// „Das Wichtigste abfragen“: dieselbe Rundenlogik, nur mit den als besonders wichtig markierten Fragen und Karten.
+export function zeigeWichtigAbfrage(ziel, kursId) {
+  return zeigeAbfrage(ziel, kursId, 'alle', { nurWichtig: true });
+}
+
+export async function zeigeAbfrage(ziel, kursId, wahl, { nurWichtig = false } = {}) {
   const kurs = await ladeKurs(kursId);
   const thema = wahl === 'alle' ? null : kurs.themen.find((t) => t.id === wahl);
   if (wahl !== 'alle' && !thema) throw new DatenFehler('fehlt', 'Dieses Thema gibt es in dieser Prüfung nicht (mehr).');
   const themaId = thema ? thema.id : null;
   const basis = `#/kurs/${kursId}`;
-  const ueber = `${kurs.titel} · ${thema ? thema.titel : 'Ganzer Kurs'}`;
+  const auswahl = nurWichtig ? wichtigerTeil(kurs) : kurs;          // woraus die Runden gebaut werden
+  const ueber = `${kurs.titel} · ${nurWichtig ? 'Das Wichtigste' : thema ? thema.titel : 'Ganzer Kurs'}`;
   const kopfOhne = () => lernKopf({ zurueck: basis, zurueckText: 'Zur Prüfung', ueber });
-  const zahlen = () => auswahlZahlen(kurs, holeStand().kurse[kursId], themaId);
+  const zahlen = () => auswahlZahlen(auswahl, holeStand().kurse[kursId], themaId);
   const anteil = (z) => (thema ? themaFortschritt(z) : kursFortschritt(z));
   let rundeNr = 0;
 
@@ -34,7 +40,7 @@ export async function zeigeAbfrage(ziel, kursId, wahl) {
   const fokus = (sel) => { const el = ziel.querySelector(sel); if (el) el.focus({ preventScroll: true }); };
 
   function runde() {
-    const reihe = abfrageRunde(kurs, holeStand().kurse[kursId], themaId, RUNDE);
+    const reihe = abfrageRunde(auswahl, holeStand().kurse[kursId], themaId, RUNDE);
     if (reihe.length === 0) return allesSicher(null);
     rundeNr++;
     const geplant = reihe.length;
@@ -92,7 +98,7 @@ export async function zeigeAbfrage(ziel, kursId, wahl) {
         h('p', { class: 'ergebnis-zahl' }, h('strong', {}, `${erg.richtig} von ${erg.gesamt}`), ' beim ersten Mal richtig'),
         h('p', { class: 'unterzeile', 'data-pruef': 'noch-offen' }, z.offen === 1 ? 'Noch eine Aufgabe sitzt nicht sicher.' : `Noch ${z.offen} von ${z.aufgaben} Aufgaben sitzen nicht sicher.`)),
       h('section', { class: 'karte', 'aria-labelledby': 'ab-stand' },
-        h('div', { class: 'zeile-kopf' }, h('h2', { id: 'ab-stand' }, thema ? 'Stand in diesem Thema' : 'Stand im ganzen Kurs'), h('span', { class: 'zahl' }, prozent(anteil(z)))),
+        h('div', { class: 'zeile-kopf' }, h('h2', { id: 'ab-stand' }, nurWichtig ? 'Stand beim Wichtigsten' : thema ? 'Stand in diesem Thema' : 'Stand im ganzen Kurs'), h('span', { class: 'zahl' }, prozent(anteil(z)))),
         balken(anteil(z), 'Anteil sicherer Aufgaben'),
         bestandListe(z),
         h('p', { class: 'leise' }, `Sicher ist eine Aufgabe, wenn du sie ${sicherMal()} hintereinander richtig hast. Was du einmal richtig hattest, kommt deshalb in einer späteren Runde noch einmal.`)),
@@ -108,12 +114,15 @@ export async function zeigeAbfrage(ziel, kursId, wahl) {
     const ks = holeStand().kurse[kursId];
     const z = zahlen();
     if (z.aufgaben === 0) {
-      zeichne(kopfOhne(), h('h1', { class: 'nur-vorlesen', tabindex: -1 }, 'Alles abfragen'),
-        leer('Hier gibt es nichts abzufragen', 'Zu dieser Auswahl gibt es keine Fragen und keine Karten.', knopfLink(basis, 'Zur Prüfung')));
+      zeichne(kopfOhne(), h('h1', { class: 'nur-vorlesen', tabindex: -1 }, nurWichtig ? 'Das Wichtigste abfragen' : 'Alles abfragen'),
+        leer('Hier gibt es nichts abzufragen', nurWichtig ? 'In dieser Prüfung ist nichts als besonders wichtig markiert.' : 'Zu dieser Auswahl gibt es keine Fragen und keine Karten.', knopfLink(basis, 'Zur Prüfung')));
       return;
     }
     let weiter = null;
-    if (thema) {
+    if (nurWichtig) {
+      const ganz = kursZahlen(kurs, ks);
+      if (ganz.sicher < ganz.aufgaben) weiter = knopfLink(`${basis}/abfragen/alle`, `Weiter: Alles abfragen (${ganz.offen} offen)`, 'haupt breit', 'weiter');
+    } else if (thema) {
       const nr = kurs.themen.indexOf(thema);
       const naechstes = kurs.themen.slice(nr + 1).concat(kurs.themen.slice(0, nr)).find((t) => !themaFertig(themaZahlen(t, ks)));
       if (naechstes) {
@@ -126,8 +135,10 @@ export async function zeigeAbfrage(ziel, kursId, wahl) {
     if (!weiter) weiter = knopfLink(`${basis}/pruefung`, 'Zur Gesamtprüfung', 'haupt breit', 'weiter');
     zeichne(kopfOhne(),
       h('section', { class: 'abschluss' }, h('div', { class: 'abschluss-bild', 'aria-hidden': 'true' }, ikon('haken')),
-        h('h1', { tabindex: -1 }, thema ? 'Dieses Thema sitzt sicher' : 'Alles sitzt sicher'),
-        h('p', { class: 'unterzeile', 'data-pruef': 'alles-sicher' }, `Alle ${aufgabenText(z)} ${thema ? `zu „${thema.titel}“` : 'dieser Prüfung'} hast du ${sicherMal()} hintereinander richtig.`),
+        h('h1', { tabindex: -1 }, nurWichtig ? 'Das Wichtigste sitzt sicher' : thema ? 'Dieses Thema sitzt sicher' : 'Alles sitzt sicher'),
+        h('p', { class: 'unterzeile', 'data-pruef': 'alles-sicher' }, nurWichtig
+          ? `Alle ${aufgabenText(z)}, die als besonders wichtig markiert sind, hast du ${sicherMal()} hintereinander richtig.`
+          : `Alle ${aufgabenText(z)} ${thema ? `zu „${thema.titel}“` : 'dieser Prüfung'} hast du ${sicherMal()} hintereinander richtig.`),
         erg ? h('p', {}, `Letzte Runde: ${erg.richtig} von ${erg.gesamt} beim ersten Mal richtig.`) : null),
       h('div', { class: 'knoepfe spalte' }, weiter, knopfLink(basis, 'Zur Prüfung', 'ruhig breit')));
     fokus('h1');

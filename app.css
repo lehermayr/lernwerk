@@ -22,6 +22,7 @@
   --gelb-hell: #FFF3D6;
   --koralle: #C93B52;
   --koralle-hell: #FDE8EB;
+  --rot-text: #A3172F;          /* „Im Heft rot markiert“: Titel und Zeichen, Kontrast über 6:1 auf --koralle-hell */
   --schatten: 0 1px 2px rgba(40, 30, 90, .06), 0 6px 18px rgba(40, 30, 90, .06);
   --rund: 18px;
   --nav-hoehe: 68px;
@@ -49,6 +50,7 @@
     --gelb-hell: #382C0F;
     --koralle: #FF8FA0;
     --koralle-hell: #3E1A20;
+    --rot-text: #FFB4C0;
     --schatten: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 18px rgba(0, 0, 0, .25);
   }
 }
@@ -173,6 +175,18 @@ a.karte:active { transform: scale(.99); }
 .k-ergaenzung { background: var(--violett-hell); color: var(--violett-text); }
 .k-gefahr { background: var(--koralle-hell); display: flex; flex-direction: column; gap: 12px; }
 .k-ruhig { color: var(--leise); }
+
+/* Besonders wichtig (im Heft rot): Kasten mit dickem Rand, Zeichen und Titeltext, nicht nur Farbe */
+.k-rot { background: var(--koralle-hell); color: var(--text); border: 2px solid var(--koralle); border-left-width: 8px; display: flex; flex-direction: column; gap: 8px; }
+.k-rot-titel { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .95rem; font-weight: 800; letter-spacing: .01em; color: var(--rot-text); }
+.k-rot-titel .ikon { flex: none; width: 22px; height: 22px; }
+.k-rot-liste { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; font-weight: 650; }
+.m-wichtig { background: var(--koralle-hell); color: var(--rot-text); border: 1.5px solid var(--koralle); }
+.m-wichtig .ikon { width: 15px; height: 15px; }
+.frage-marken { margin: 0 0 4px; }
+.stand-wichtig { color: var(--rot-text); font-weight: 650; }
+li.stand-wichtig { display: flex; align-items: flex-start; gap: 6px; }
+.stand-wichtig .ikon { flex: none; width: 17px; height: 17px; margin-top: .2em; }
 
 .balken { height: 10px; border-radius: 999px; background: var(--flaeche-2); overflow: hidden; flex: 1 1 auto; min-width: 40px; }
 .balken span { display: block; height: 100%; border-radius: 999px; background: var(--tuerkis); transition: width .4s ease; }

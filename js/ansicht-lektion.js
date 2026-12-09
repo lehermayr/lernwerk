@@ -2,7 +2,7 @@
 // Abschluss mit dem Weg in „Alles abfragen“ zu diesem Thema. Der Schritt wird gemerkt, damit man nach einer Pause an derselben Stelle weitermacht.
 
 import { h, ikon } from './dom.js';
-import { lernKopf, quellenBlock, knopfLink, bestandListe, aufgabenText, sicherMal } from './bausteine.js';
+import { lernKopf, quellenBlock, knopfLink, bestandListe, aufgabenText, sicherMal, rotKasten } from './bausteine.js';
 import { abbildungsReihe } from './bildansicht.js';
 import { ladeKurs, DatenFehler } from './daten.js';
 import { holeStand, fuerKurs, sichere, verbucheHandlung, starteLernzeit, setzeStufe } from './speicher.js';
@@ -31,6 +31,7 @@ function abschnittAnsicht(kurs, a) {
     a.pruefen ? h('p', { class: 'kasten k-hinweis' }, h('strong', {}, 'Bitte prüfen. '), 'Die Quelle für diesen Abschnitt ist unklar. Vergleich ihn mit deinen Unterlagen oder frag nach.') : null,
     umschalter,
     aktuell ? text : h('p', { class: 'leise' }, 'Zu diesem Abschnitt gibt es noch keinen Text.'),
+    rotKasten(a.rot),
     abbildungsReihe(a.abbildungen),
     a.begriffe.length ? h('section', { class: 'begriffe', 'aria-label': 'Begriffe' }, h('h2', {}, 'Begriffe'),
       h('dl', {}, a.begriffe.map((b) => [h('dt', {}, b.begriff), h('dd', {}, b.erklaerung)]))) : null,

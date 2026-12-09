@@ -41,10 +41,24 @@ export function bestandListe(z, ...zusatz) {
   return h('ul', { class: 'standliste', 'data-pruef': 'bestand' },
     z.fragen ? h('li', {}, h('strong', {}, `${z.fragenSicher} von ${z.fragen}`), ' Fragen sicher') : null,
     z.karten ? h('li', {}, h('strong', {}, `${z.kartenSicher} von ${z.karten}`), ' Karten sicher') : null,
+    z.wichtig ? h('li', { class: 'stand-wichtig', 'data-pruef': 'stand-wichtig' }, ikon('achtung'), h('span', {}, 'Besonders wichtig: ', h('strong', {}, `${z.wichtigSicher} von ${z.wichtig}`), ' sicher')) : null,
     z.nieGesehen ? h('li', {}, `${z.nieGesehen} noch nie gesehen`) : null,
     falsch ? h('li', {}, `${falsch} zuletzt falsch oder nicht gewusst`) : null,
     einmal ? h('li', {}, `${einmal} erst einmal richtig`) : null,
     zusatz.filter(Boolean).map((t) => h('li', {}, t)));
+}
+
+// Kennzeichen „Besonders wichtig“ an Karten und Fragen: Zeichen und Text, nicht nur Farbe.
+export function wichtigMarke() {
+  return h('span', { class: 'marke m-wichtig', 'data-pruef': 'wichtig' }, ikon('achtung'), 'Besonders wichtig');
+}
+
+// Die im Heft rot geschriebenen Sätze eines Abschnitts in einem eigenen Kasten.
+export function rotKasten(saetze) {
+  if (!saetze || saetze.length === 0) return null;
+  return h('section', { class: 'kasten k-rot', 'aria-label': 'Im Heft rot markiert, besonders wichtig', 'data-pruef': 'rot-kasten' },
+    h('h2', { class: 'k-rot-titel' }, ikon('achtung'), h('span', {}, 'Im Heft rot markiert – besonders wichtig')),
+    h('ul', { class: 'k-rot-liste' }, saetze.map((t) => h('li', { class: 'text' }, t))));
 }
 
 export function quelleName(kurs, quelleId) {

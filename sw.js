@@ -4,7 +4,7 @@
 // Abbildungen (data/bild-*.bin, verschlüsselt) liegen in einem eigenen Speicher, der App-Aktualisierungen übersteht.
 // Die Prüfungsübersicht füllt ihn mit „Abbildungen für unterwegs laden“; jedes online angesehene Bild kommt auch hinein.
 
-const VERSION = 'lernwerk-v2';
+const VERSION = 'lernwerk-v3';
 const BILDER = 'lernwerk-bilder-v1';
 const HUELLE = [
   './', 'index.html', 'app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',

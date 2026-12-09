@@ -3,7 +3,7 @@
 // Quelle. Die Antworten zählen für den Lernstand wie jede andere Antwort.
 
 import { h, ikon } from './dom.js';
-import { lernKopf, leer, zurueckLink, knopfLink, balken, quellenBlock } from './bausteine.js';
+import { lernKopf, leer, zurueckLink, knopfLink, balken, quellenBlock, wichtigMarke } from './bausteine.js';
 import { baueFrage } from './frage.js';
 import { ladeKurs, DatenFehler } from './daten.js';
 import { holeStand, fuerKurs, verbucheHandlung, starteLernzeit } from './speicher.js';
@@ -75,6 +75,7 @@ export async function zeigePruefung(ziel, kursId, wahl) {
   function falschEintrag(a) {
     return h('li', { class: 'karte pruef-falsch' },
       h('p', { class: 'kleintitel' }, a.thema.titel),
+      a.frage.wichtig ? h('p', { class: 'frage-marken' }, wichtigMarke()) : null,
       h('p', { class: 'pruef-frage' }, a.frage.frage),
       h('p', {}, 'Richtig ist: ', h('strong', {}, loesungText(a.frage))),
       a.frage.begruendung ? h('p', { class: 'text' }, a.frage.begruendung) : null,
@@ -86,6 +87,7 @@ export async function zeigePruefung(ziel, kursId, wahl) {
     beendet = true;
     const erg = rundenErgebnis(antworten);
     const falsche = antworten.filter((a) => !a.richtig);
+    const wichtige = antworten.filter((a) => a.frage.wichtig === true);
     const liste = h('ul', { class: 'kartenliste ohne-punkte', 'data-pruef': 'falsche-liste' });
     const mehr = h('button', { type: 'button', class: 'knopf ruhig breit', 'data-pruef': 'weitere-falsche' });
     let gezeigt = 0;
@@ -108,6 +110,7 @@ export async function zeigePruefung(ziel, kursId, wahl) {
         h('h1', { tabindex: -1 }, 'Prüfung ausgewertet'),
         h('p', { class: 'ergebnis-zahl', 'data-pruef': 'pruefung-ergebnis' }, h('strong', {}, `${erg.richtig} von ${erg.gesamt}`), ` richtig${erg.gesamt ? ` (${prozent(erg.richtig / erg.gesamt)})` : ''}`),
         antworten.length < fragen.length ? h('p', { class: 'leise' }, `Beendet nach ${antworten.length} von ${fragen.length} Fragen.`) : null,
+        wichtige.length ? h('p', { class: 'stand-wichtig', 'data-pruef': 'pruefung-wichtig' }, 'Davon besonders wichtig: ', h('strong', {}, `${wichtige.filter((a) => a.richtig).length} von ${wichtige.length}`), ' richtig') : null,
         h('p', { class: 'unterzeile' }, text)),
       erg.themen.length ? h('section', { class: 'karte', 'aria-labelledby': 'gp-themen' }, h('h2', { id: 'gp-themen' }, 'Nach Themen'),
         h('ul', { class: 'ergebnisliste' }, erg.themen.map((t) => h('li', {},

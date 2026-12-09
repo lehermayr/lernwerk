@@ -2,7 +2,7 @@
 // Die Antwort erscheint nie von selbst. Gebraucht von den Karteikarten und von „Alles abfragen“.
 
 import { h, ikon } from './dom.js';
-import { quellenBlock } from './bausteine.js';
+import { quellenBlock, wichtigMarke } from './bausteine.js';
 import { holeStand, fuerKurs, sichere } from './speicher.js';
 import { abbildungZu } from './schema.js';
 import { abbildungsKnopf } from './bildansicht.js';
@@ -24,6 +24,7 @@ export function baueKarte({ kurs, kursId, e, ueberschrift, beiBewertung }) {
     merkText.textContent = an ? 'Gemerkt' : 'Merken';
   } }, ikon('stern'), merkText);
   const zeile = h('div', { class: 'karten-zeile' }, h('span', { class: 'kleintitel' }, ueberschrift), merken);
+  const marken = e.karte.wichtig ? h('p', { class: 'frage-marken' }, wichtigMarke()) : null;
   const flaeche = h('div', { class: 'lernkarte-platz' });
   const abbildung = abbildungZu(kurs, e.karte.abbildung);
   const bildVorne = abbildung && brauchtAbbildung(e.karte.vorne);
@@ -51,5 +52,5 @@ export function baueKarte({ kurs, kursId, e, ueberschrift, beiBewertung }) {
     h('span', { class: 'lernkarte-text' }, e.karte.vorne), h('span', { class: 'lernkarte-tipp' }, 'Erst überlegen, dann wenden')));
   leiste.append(h('button', { type: 'button', class: 'knopf haupt breit', 'data-pruef': 'wenden', onclick: wende }, 'Antwort zeigen'));
   const bildZeile = bildVorne ? h('div', { class: 'bild-zur-aufgabe karte-vorne-bild' }, abbildungsKnopf(abbildung, 'Abbildung zur Karte ansehen')) : null;
-  return [zeile, flaeche, bildZeile, leiste].filter(Boolean);
+  return [zeile, marken, flaeche, bildZeile, leiste].filter(Boolean);
 }

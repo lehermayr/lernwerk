@@ -3,7 +3,7 @@
 // Danach: richtig oder falsch, die Lösung, die Begründung und die Quelle. Dann führt genau ein Knopf weiter.
 
 import { h, haenge, ikon } from './dom.js';
-import { quellenBlock } from './bausteine.js';
+import { quellenBlock, wichtigMarke } from './bausteine.js';
 import { bewerte, mischeOptionen } from './logik.js';
 import { abbildungZu } from './schema.js';
 import { abbildungsKnopf } from './bildansicht.js';
@@ -75,7 +75,9 @@ export function baueFrage({ kurs, frage, weiterText = 'Weiter', beiAntwort, beiW
 
   const abbildung = abbildungZu(kurs, frage.abbildung);
   const vorher = abbildung && brauchtAbbildung(frage.frage);
+  // „Besonders wichtig“ nur beim Üben; in der Gesamtprüfung (still) erst in der Auswertung
   const form = h('form', { class: 'frage', novalidate: true },
+    frage.wichtig && !still ? h('p', { class: 'frage-marken' }, wichtigMarke()) : null,
     h('h2', { class: 'frage-text', tabindex: -1 }, frage.frage),
     vorher ? h('div', { class: 'bild-zur-aufgabe' }, abbildungsKnopf(abbildung, 'Abbildung zur Frage ansehen')) : null,
     eingabe, rueck, leiste);

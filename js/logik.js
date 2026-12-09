@@ -288,33 +288,48 @@ export function waehleFragen(eintraege, ks = LEER, max = 10, zufall = Math.rando
 export const RUNDE = 20;
 
 // Alle Aufgaben (Fragen und Karten) eines Themas oder des ganzen Kurses, die noch nicht sicher sind.
-// Eintrag: { typ: 'frage'|'karte', key, thema, themaNr, frage|karte, zustand }.
-export function offeneAufgaben(kurs, ks = LEER, themaId = null) {
+// Eintrag: { typ: 'frage'|'karte', key, thema, themaNr, frage|karte, zustand, wichtig }.
+// nurWichtig: nur Aufgaben mit der Kennzeichnung „besonders wichtig“.
+export function offeneAufgaben(kurs, ks = LEER, themaId = null, nurWichtig = false) {
   const aus = [];
   kurs.themen.forEach((t, themaNr) => {
     if (themaId && t.id !== themaId) return;
     for (const frage of t.fragen) {
+      if (nurWichtig && frage.wichtig !== true) continue;
       const key = schluessel(t.id, frage.id);
       const zustand = frageZustand(ks.fragen[key]);
-      if (zustand !== 'sicher') aus.push({ typ: 'frage', key, thema: t, themaNr, frage, zustand });
+      if (zustand !== 'sicher') aus.push({ typ: 'frage', key, thema: t, themaNr, frage, zustand, wichtig: frage.wichtig === true });
     }
     for (const karte of t.karten) {
+      if (nurWichtig && karte.wichtig !== true) continue;
       const key = schluessel(t.id, karte.id);
       const zustand = kartenZustand(ks.karten[key]);
-      if (zustand !== 'sicher') aus.push({ typ: 'karte', key, thema: t, themaNr, karte, zustand });
+      if (zustand !== 'sicher') aus.push({ typ: 'karte', key, thema: t, themaNr, karte, zustand, wichtig: karte.wichtig === true });
     }
   });
   return aus;
 }
 
-// Eine Runde „Alles abfragen“: zuerst nie gesehene (Thema für Thema in der Reihenfolge des Kurses), dann falsche,
-// dann einmal richtige. Innerhalb dieser Stufen gemischt, die Runde selbst ebenfalls gemischt.
-export function abfrageRunde(kurs, ks = LEER, themaId = null, groesse = RUNDE, zufall = Math.random) {
+// Eine Runde „Alles abfragen“: zuerst nie gesehene, dann falsche, dann einmal richtige. Innerhalb jeder dieser Stufen
+// kommen besonders wichtige Aufgaben zuerst; nie gesehene danach Thema für Thema in der Reihenfolge des Kurses.
+// Sonst gemischt, die Runde selbst ebenfalls gemischt. nurWichtig: „Das Wichtigste abfragen“.
+export function abfrageRunde(kurs, ks = LEER, themaId = null, groesse = RUNDE, zufall = Math.random, nurWichtig = false) {
   const RANG = { neu: 0, falsch: 1, unsicher: 2 };
-  const gewaehlt = mische(offeneAufgaben(kurs, ks, themaId), zufall)
-    .sort((a, b) => RANG[a.zustand] - RANG[b.zustand] || (a.zustand === 'neu' ? a.themaNr - b.themaNr : 0))
+  const gewaehlt = mische(offeneAufgaben(kurs, ks, themaId, nurWichtig), zufall)
+    .sort((a, b) => RANG[a.zustand] - RANG[b.zustand] || (b.wichtig === true) - (a.wichtig === true) || (a.zustand === 'neu' ? a.themaNr - b.themaNr : 0))
     .slice(0, Math.max(1, groesse));
   return mische(gewaehlt, zufall);
+}
+
+// Der Teil eines Kurses mit allen besonders wichtigen Fragen und Karten (gleiche Themen, Abschnitte und Abbildungen).
+// Damit rechnen Stand und Runden von „Das Wichtigste abfragen“ wie sonst auch.
+export function wichtigerTeil(kurs) {
+  return { ...kurs, themen: kurs.themen.map((t) => ({ ...t, karten: t.karten.filter((c) => c.wichtig === true), fragen: t.fragen.filter((f) => f.wichtig === true) })) };
+}
+
+// Wie viele Fragen und Karten des Kurses sind besonders wichtig? 0 = der Kurs zeigt davon nichts.
+export function wichtigeAnzahl(kurs) {
+  return kurs.themen.reduce((n, t) => n + t.fragen.filter((f) => f.wichtig === true).length + t.karten.filter((c) => c.wichtig === true).length, 0);
 }
 
 // Gesamtprüfung: alle Fragen des Kurses gemischt oder eine Zufallsauswahl mit anzahl Fragen.
@@ -346,6 +361,8 @@ export function themaZahlen(thema, ks = LEER) {
     // Beherrschung (seit 09.12.2026): je Zustand neu / falsch / unsicher / sicher
     fragenSicher: 0, fragenUnsicher: 0, fragenFalsch: 0, fragenNeu: 0,
     kartenSicher: 0, kartenUnsicher: 0, kartenFalsch: 0, kartenNeu: 0,
+    // Besonders wichtig (seit 10.12.2026): Zahl der markierten Fragen und Karten und wie viele davon sicher sind
+    wichtig: 0, wichtigSicher: 0,
   };
   const FELD_F = { sicher: 'fragenSicher', unsicher: 'fragenUnsicher', falsch: 'fragenFalsch', neu: 'fragenNeu' };
   const FELD_K = { sicher: 'kartenSicher', unsicher: 'kartenUnsicher', falsch: 'kartenFalsch', neu: 'kartenNeu' };
@@ -356,10 +373,12 @@ export function themaZahlen(thema, ks = LEER) {
     else if (b === 'unsicher') z.unsicher++;
     else if (b === 'nicht') z.nicht++;
     z[FELD_K[kartenZustand(s)]]++;
+    if (c.wichtig === true) { z.wichtig++; if (kartenZustand(s) === 'sicher') z.wichtigSicher++; }
   }
   for (const f of thema.fragen) {
     const s = ks.fragen[schluessel(thema.id, f.id)];
     z[FELD_F[frageZustand(s)]]++;
+    if (f.wichtig === true) { z.wichtig++; if (frageZustand(s) === 'sicher') z.wichtigSicher++; }
     if (!s) continue;
     z.beantwortet++;
     if (s.zuletzt === 'richtig') z.richtig++;
@@ -399,7 +418,7 @@ export function themaStatus(z) {
 }
 
 const SUMMEN = ['karten', 'gewusst', 'fragen', 'richtig', 'falschOffen', 'fragenSicher', 'fragenUnsicher', 'fragenFalsch', 'fragenNeu',
-  'kartenSicher', 'kartenUnsicher', 'kartenFalsch', 'kartenNeu', 'aufgaben', 'sicher', 'nieGesehen', 'offen'];
+  'kartenSicher', 'kartenUnsicher', 'kartenFalsch', 'kartenNeu', 'aufgaben', 'sicher', 'nieGesehen', 'offen', 'wichtig', 'wichtigSicher'];
 
 // Summen über die Themen eines Kurses. themenGelesen = durchgelesen, themenFertig = alles sicher.
 export function kursZahlen(kurs, ks = LEER) {

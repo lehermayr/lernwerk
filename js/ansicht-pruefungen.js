@@ -144,6 +144,7 @@ export async function zeigeKurs(ziel, id) {
       h('div', { class: 'wege' },
         weg(`#/kurs/${id}/lernstoff`, 'buch', 'Lernstoff', 'Themen einfach erklärt'),
         weg(`#/kurs/${id}/abfragen/alle`, 'ziel', 'Alles abfragen', z.offen === 0 ? 'Alles sitzt sicher' : `Noch ${z.offen} nicht sicher`),
+        z.wichtig ? weg(`#/kurs/${id}/wichtig`, 'achtung', 'Das Wichtigste abfragen', z.wichtigSicher === z.wichtig ? 'Alles Wichtige sitzt sicher' : `${z.wichtigSicher} von ${z.wichtig} sicher`) : null,
         weg(`#/kurs/${id}/karten`, 'karten', 'Karteikarten', 'Wiederholen und merken'),
         weg(`#/kurs/${id}/quiz`, 'quiz', 'Quiz', 'Kurze Runde zwischendurch'),
         weg(`#/kurs/${id}/quiz/falsch`, 'wiederholen', 'Falsch beantwortet', falsch === 0 ? 'Gerade nichts offen' : falsch === 1 ? '1 Frage wartet' : `${falsch} Fragen warten`),
