@@ -50,3 +50,10 @@ export function leseMinuten(texte) {
   const woerter = texte.filter(Boolean).join(' ').split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.round(woerter / 170));
 }
+
+// Dateigröße für Menschen: „850 KB“, „12,4 MB“.
+export function groesseText(bytes) {
+  const b = Math.max(0, Number(bytes) || 0);
+  if (b >= 1024 * 1024) return `${(b / 1048576).toLocaleString('de-AT', { maximumFractionDigits: 1 })} MB`;
+  return `${Math.max(b > 0 ? 1 : 0, Math.round(b / 1024)).toLocaleString('de-AT')} KB`;
+}

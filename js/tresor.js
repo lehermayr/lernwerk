@@ -75,17 +75,27 @@ async function entpacke(schluessel, paket) {
   return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: von64(paket.iv) }, schluessel, von64(paket.ct)));
 }
 
-// Datendatei: 12 Byte Nonce, dann AES-GCM über gzip-gepacktes JSON.
-async function oeffneDatei(schluessel, puffer) {
+// Datendatei: 12 Byte Nonce, dann AES-GCM über gzip-gepackte Bytes (JSON oder, bei Abbildungen, ein WebP-Bild).
+async function oeffneBytes(schluessel, puffer) {
   const bytes = new Uint8Array(puffer);
   const gepackt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, schluessel, bytes.slice(12));
   const strom = new Blob([gepackt]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return JSON.parse(await new Response(strom).text());
+  return new Uint8Array(await new Response(strom).arrayBuffer());
+}
+
+async function oeffneDatei(schluessel, puffer) {
+  return JSON.parse(new TextDecoder().decode(await oeffneBytes(schluessel, puffer)));
 }
 
 export async function entschluessleDaten(puffer) {
   if (!aktiv) throw new Error('nicht angemeldet');
   return oeffneDatei(aktiv.dk, puffer);
+}
+
+// Bilddatei (Abbildung): gleiches Verfahren, gleicher Schlüssel, Ergebnis sind die rohen Bytes (WebP).
+export async function entschluessleBytes(puffer) {
+  if (!aktiv) throw new Error('nicht angemeldet');
+  return oeffneBytes(aktiv.dk, puffer);
 }
 
 async function schluesselAusPasswort(passwort, salz, runden) {
@@ -148,22 +158,138 @@ export async function einrichten({ code, name, passwort, bleiben, info, pruefDat
   await starteSitzung(id, konten[id].name, dkRoh, pkRoh, bleiben);
 }
 
+// Namen der Konten auf diesem Gerät (für die Auswahl beim Anmelden). Die Namen sieht ohnehin jede Person am Gerät.
+export function kontoNamen() {
+  return Object.values(lies(localStorage, KONTEN) || {}).map((k) => String(k && k.name || '')).filter(Boolean).sort((a, b) => a.localeCompare(b, 'de'));
+}
+
 export async function anmelden({ name, passwort, bleiben }) {
   const id = kontoId(name);
   const konto = (lies(localStorage, KONTEN) || {})[id];
-  const falsch = new Error('Name oder Passwort stimmt nicht.');
   if (!konto) {
     await pbkdf2(String(passwort || ''), new Uint8Array(16), RUNDEN_PASSWORT, 256);     // gleiche Wartezeit wie bei einem echten Konto
-    throw falsch;
+    throw new Error('Diesen Namen gibt es auf diesem Gerät nicht. Prüf die Schreibweise oder übertrage dein Konto von deinem anderen Gerät.');
   }
   const { kek, pkRoh } = await schluesselAusPasswort(passwort, von64(konto.salz), konto.runden);
   let dkRoh;
   try {
     dkRoh = await entpacke(kek, konto.dk);
   } catch (e) {
-    throw falsch;
+    throw new Error('Das Passwort stimmt nicht.');
   }
   await starteSitzung(id, konto.name, dkRoh, pkRoh, bleiben);
+}
+
+// ---------- Konto übertragen oder sichern ----------
+// Die Übertragungsdatei enthält das Konto (mit dem verpackten Datenschlüssel, nie den Einladungscode) und den
+// Fortschritt. Beides ist mit dem persönlichen Schlüssel aus dem Konto-Passwort verschlüsselt; offen stehen nur
+// Kennzeichen, Fassung, Datum und die Angaben zur Schlüsselableitung (Salz, Runden). Ohne Passwort ist sie nicht lesbar.
+// Aufbau: { app: 'lernwerk', art: 'konto', v: 1, erstellt, salz, runden, iv, ct }
+//         ct entschlüsselt: { v: 1, konto: { name, salz, runden, dk: { iv, ct }, erstellt }, daten: <Fortschritt> | null }
+// Das Speicherformat der Konten auf dem Gerät bleibt dabei unverändert.
+
+export const UEBERTRAGUNG_FASSUNG = 1;
+export const TEXT_PRAEFIX = 'LERNWERK-KONTO-1:';
+export const TEXT_GRENZE = 6000;           // längere Codes sind zum Kopieren unpraktisch; dann nur die Datei
+
+export class KontoFehler extends Error {
+  // art: 'format' (keine oder beschädigte Datei), 'fremd' (andere App), 'neuer' (neuere App-Fassung),
+  //      'passwort', 'konflikt' (Name schon auf dem Gerät), 'speicher', 'name'
+  constructor(art, text, mehr = {}) {
+    super(text);
+    this.name = 'KontoFehler';
+    this.art = art;
+    Object.assign(this, mehr);
+  }
+}
+
+const istObj = (w) => !!w && typeof w === 'object' && !Array.isArray(w);
+const istB64 = (w) => typeof w === 'string' && w.length > 0 && w.length < 4000000 && /^[A-Za-z0-9+/]+={0,2}$/.test(w);
+
+export async function erzeugeUebertragung() {
+  if (!aktiv) throw new Error('Bitte zuerst anmelden.');
+  const konto = (lies(localStorage, KONTEN) || {})[aktiv.id];
+  if (!konto) throw new Error('Das Konto wurde auf diesem Gerät nicht gefunden.');
+  const innen = { v: UEBERTRAGUNG_FASSUNG, konto: { name: konto.name, salz: konto.salz, runden: konto.runden, dk: konto.dk, erstellt: konto.erstellt || null },
+    daten: await ladeNutzerdaten() };
+  const paket = await verpacke(aktiv.pk, text(JSON.stringify(innen)));
+  return { app: 'lernwerk', art: 'konto', v: UEBERTRAGUNG_FASSUNG, erstellt: new Date().toISOString(), salz: konto.salz, runden: konto.runden, iv: paket.iv, ct: paket.ct };
+}
+
+// Dieselbe Datei als Text zum Kopieren (gepackt). null, wenn er zu lang wäre.
+export async function alsTextCode(datei) {
+  if (typeof CompressionStream !== 'function') return null;
+  const strom = new Blob([text(JSON.stringify(datei))]).stream().pipeThrough(new CompressionStream('gzip'));
+  const code = TEXT_PRAEFIX + b64(new Uint8Array(await new Response(strom).arrayBuffer()));
+  return code.length <= TEXT_GRENZE ? code : null;
+}
+
+// Liest eine Übertragung: Objekt, Inhalt der Datei (JSON-Text) oder Text-Code. Prüft nur die offene Hülle.
+export async function leseUebertragung(eingabe) {
+  let d = eingabe;
+  const kaputt = () => new KontoFehler('format', 'Diese Datei oder dieser Code ist beschädigt oder unvollständig. Erzeug die Übertragung am anderen Gerät noch einmal.');
+  if (typeof d === 'string') {
+    const roh = d.trim();
+    if (roh.startsWith(TEXT_PRAEFIX)) {
+      try {
+        const bytes = von64(roh.slice(TEXT_PRAEFIX.length).replace(/\s+/g, ''));
+        const strom = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        d = JSON.parse(await new Response(strom).text());
+      } catch (e) {
+        throw kaputt();
+      }
+    } else if (roh.startsWith('{')) {
+      try { d = JSON.parse(roh); } catch (e) { throw kaputt(); }
+    } else if (/^LERNWERK-KONTO-\d+:/.test(roh)) {
+      throw new KontoFehler('neuer', 'Dieser Code stammt aus einer neueren Fassung von Lernwerk. Lade die Seite neu, damit du die aktuelle App bekommst.');
+    } else {
+      throw new KontoFehler('fremd', 'Das ist keine Lernwerk-Kontodatei. Wähl die Datei, die du am anderen Gerät unter „Konto übertragen“ gespeichert hast.');
+    }
+  }
+  if (!istObj(d) || d.app !== 'lernwerk' || d.art !== 'konto') {
+    throw new KontoFehler('fremd', 'Das ist keine Lernwerk-Kontodatei. Wähl die Datei, die du am anderen Gerät unter „Konto übertragen“ gespeichert hast.');
+  }
+  if (!Number.isInteger(d.v)) throw kaputt();
+  if (d.v > UEBERTRAGUNG_FASSUNG) throw new KontoFehler('neuer', 'Diese Datei stammt aus einer neueren Fassung von Lernwerk. Lade die Seite neu, damit du die aktuelle App bekommst.');
+  if (!istB64(d.salz) || !istB64(d.iv) || !istB64(d.ct) || !Number.isInteger(d.runden) || d.runden < 1000 || d.runden > 10000000) throw kaputt();
+  return d;
+}
+
+// Konto aus einer Übertragung auf diesem Gerät anlegen und anmelden. Gibt es den Namen schon, nur mit ersetzen: true.
+export async function uebernimmKonto({ datei, passwort, bleiben = true, ersetzen = false }) {
+  const d = await leseUebertragung(datei);
+  const { kek, pkRoh } = await schluesselAusPasswort(String(passwort || ''), von64(d.salz), d.runden);
+  let innen;
+  try {
+    innen = JSON.parse(new TextDecoder().decode(await entpacke(await aes(pkRoh), { iv: d.iv, ct: d.ct })));
+  } catch (e) {
+    throw new KontoFehler('passwort', 'Das Passwort passt nicht zu dieser Datei. Nimm das Passwort deines Kontos vom anderen Gerät.');
+  }
+  const k = istObj(innen) ? innen.konto : null;
+  if (!istObj(k) || typeof k.name !== 'string' || k.salz !== d.salz || k.runden !== d.runden || !istObj(k.dk) || !istB64(k.dk.iv) || !istB64(k.dk.ct)
+      || (innen.daten !== null && innen.daten !== undefined && !istObj(innen.daten))) {
+    throw new KontoFehler('format', 'Diese Datei ist beschädigt. Erzeug die Übertragung am anderen Gerät noch einmal.');
+  }
+  let dkRoh;
+  try {
+    dkRoh = await entpacke(kek, k.dk);
+  } catch (e) {
+    throw new KontoFehler('format', 'Diese Datei ist beschädigt. Erzeug die Übertragung am anderen Gerät noch einmal.');
+  }
+  const id = kontoId(k.name);
+  if (id.length < 2 || id.length > 30) throw new KontoFehler('name', 'Der Name in dieser Datei ist ungültig.');
+  const konten = lies(localStorage, KONTEN) || {};
+  if (konten[id] && !ersetzen) {
+    throw new KontoFehler('konflikt', `Auf diesem Gerät gibt es schon ein Konto „${konten[id].name}“.`, { kontoName: konten[id].name });
+  }
+  konten[id] = { name: k.name.trim(), salz: k.salz, runden: k.runden, dk: k.dk, erstellt: k.erstellt || new Date().toISOString(), uebertragen: new Date().toISOString() };
+  if (!schreib(localStorage, KONTEN, konten)) throw new KontoFehler('speicher', 'Dieser Browser erlaubt kein Speichern (privates Fenster?). Das Konto kann hier nicht angelegt werden.');
+  entferne(localStorage, NUTZER + id);          // beim Ersetzen: alter Fortschritt gehört zum alten Konto
+  await starteSitzung(id, konten[id].name, dkRoh, pkRoh, bleiben);
+  if (innen.daten && !(await schreibeNutzerdaten(innen.daten))) {
+    throw new KontoFehler('speicher', 'Das Konto ist da, aber der Fortschritt ließ sich nicht speichern. Ist der Speicher des Browsers voll?');
+  }
+  return { id, name: konten[id].name };
 }
 
 // Es gibt einen neuen Einladungscode: Konto und Fortschritt behalten, nur den Datenschlüssel erneuern.

@@ -429,3 +429,69 @@ input::placeholder { color: var(--leise); opacity: .7; }
 @media print {
   .hauptnav, .aktionsleiste, .toast, .netzband { display: none !important; }
 }
+
+/* ---------- Abbildungen ---------- */
+
+.abbildungen { display: flex; flex-direction: column; gap: 8px; }
+.bild-reihe { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
+.bild-reihe figure { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.bild-reihe figcaption { font-size: .9rem; color: var(--leise); line-height: 1.35; }
+.bild-reihe figcaption strong { color: var(--text); }
+.bild-vorschau { display: block; width: 100%; padding: 0; border: 1px solid var(--linie); border-radius: 12px; overflow: hidden; background: #FFFFFF; cursor: zoom-in; box-shadow: var(--schatten); }
+.bild-vorschau:hover { border-color: var(--violett); }
+.bild-platz { display: grid; place-items: center; width: 100%; aspect-ratio: 1 / 1.41; background: var(--flaeche-2); }
+.bild-platz img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.bild-platz.laedt-bild { background: linear-gradient(100deg, var(--flaeche-2) 40%, var(--flaeche) 50%, var(--flaeche-2) 60%) 0 0 / 300% 100%; animation: schimmer 1.4s linear infinite; }
+.bild-platz.bild-fehler { background: var(--gelb-hell); color: var(--gelb-text); }
+.bild-fehler-text { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; font-size: .85rem; font-weight: 650; text-align: center; }
+@keyframes schimmer { to { background-position: -300% 0; } }
+.bild-zur-aufgabe { display: flex; }
+.bild-knopf { min-height: 48px; }
+.karte-vorne-bild { justify-content: center; }
+.reihe-block { gap: 12px; }
+.reihe-kopf { display: flex; align-items: flex-start; gap: 14px; }
+.reihe-block > .knopf { align-self: flex-start; }
+.weg-bild .ikon { width: 24px; height: 24px; }
+.bilder-fortschritt { display: flex; align-items: center; gap: 12px; }
+
+html.bild-offen, html.bild-offen body { overflow: hidden; }
+.bild-ebene { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: #0E0D14; color: #F1EFFA; }
+.bild-kopf { display: flex; align-items: flex-start; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px 16px; background: #1E1C2A; }
+.bild-kopf-text { flex: 1; min-width: 0; }
+.bild-kopf h2 { font-size: 1.05rem; color: #FFFFFF; }
+.bild-kopf p { font-size: .92rem; color: #C9C4E0; line-height: 1.35; }
+.bild-buehne { position: relative; flex: 1; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; outline-offset: -3px; }
+.bild-buehne:active { cursor: grabbing; }
+.bild-gross { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; background: #FFFFFF; box-shadow: 0 4px 30px rgba(0, 0, 0, .5); }
+.bild-hinweis { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; color: #F1EFFA; }
+.bild-hinweis.fehler .ikon { width: 44px; height: 44px; color: #F2B33D; }
+.bild-hinweis p { max-width: 26em; }
+.bild-leiste { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #1E1C2A; }
+.bild-werkzeug { display: inline-grid; place-items: center; min-width: 48px; height: 48px; padding: 0 10px; border-radius: 14px; border: 2px solid #39354E; background: transparent; color: #F1EFFA; font: 700 .95rem/1 var(--schrift); cursor: pointer; }
+.bild-werkzeug:hover { border-color: #A99BFF; }
+.bild-werkzeug .ikon { width: 24px; height: 24px; }
+.bild-ebene :focus-visible { outline-color: #A99BFF; }
+.bild-stand { min-width: 4.2em; text-align: right; font-variant-numeric: tabular-nums; color: #C9C4E0; font-size: .9rem; }
+
+/* ---------- Anmelden / Neues Konto / Übertragen ---------- */
+
+.wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border-radius: 16px; background: var(--flaeche-2); }
+.wahl button { min-height: 48px; border: 0; border-radius: 12px; background: transparent; color: var(--leise); font: 700 1rem/1.2 var(--schrift); cursor: pointer; }
+.wahl button[aria-selected="true"] { background: var(--flaeche); color: var(--violett-text); box-shadow: var(--schatten); }
+.wege-liste { display: flex; flex-direction: column; gap: 10px; }
+.weg-knopf { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 16px; border: 2px solid var(--linie); border-radius: 16px; background: var(--flaeche); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.weg-knopf:hover { border-color: var(--violett); }
+.weg-knopf .reihe-text strong { font-size: 1.02rem; }
+.feld select { width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid var(--linie); border-radius: 14px; background: var(--flaeche); color: var(--text); font: inherit; }
+.feld textarea { width: 100%; }
+.feld input[type="file"] { width: 100%; max-width: 100%; min-height: 52px; padding: 10px; border: 2px dashed var(--linie); border-radius: 14px; background: var(--flaeche); color: var(--text); font: inherit; font-size: .95rem; }
+.textknopf { display: inline; padding: 0; border: 0; background: none; color: var(--violett-text); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.schritte { display: flex; flex-direction: column; gap: 6px; padding-left: 22px; list-style: decimal; color: var(--leise); }
+.anmeldung .zurueck { border: 0; background: none; font: inherit; font-weight: 650; cursor: pointer; }
+.feld textarea { min-height: 96px; padding: 12px 14px; border: 2px solid var(--linie); border-radius: 14px; background: var(--flaeche); color: var(--text); font: .9rem/1.4 ui-monospace, Consolas, monospace; resize: vertical; }
+.datei-wahl { display: flex; flex-direction: column; gap: 8px; }
+.code-feld { width: 100%; min-height: 110px; padding: 12px; border: 2px solid var(--linie); border-radius: 14px; background: var(--flaeche-2); color: var(--text); font: .8rem/1.35 ui-monospace, Consolas, monospace; word-break: break-all; resize: vertical; }
+.oder { display: flex; align-items: center; gap: 10px; color: var(--leise); font-size: .9rem; }
+.oder::before, .oder::after { content: ""; flex: 1; border-top: 1px solid var(--linie); }
+.uebertrag { display: flex; flex-direction: column; gap: 12px; }
+@media (prefers-reduced-motion: reduce) { .bild-platz.laedt-bild { animation: none; } }

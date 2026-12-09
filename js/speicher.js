@@ -47,9 +47,3 @@ export function setzeStufe(stufe) {
   stand.einstellungen.stufe = stufe;
   return sichere();
 }
-
-// Inhalt der Exportdatei: der eigene Fortschritt im Klartext, damit man ihn aufbewahren kann.
-export function exportDaten() {
-  const wer = tresor.angemeldet();
-  return { app: 'lernwerk', art: 'fortschritt', v: 1, konto: wer ? wer.name : null, exportiert: new Date().toISOString(), daten: stand };
-}

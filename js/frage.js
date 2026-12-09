@@ -5,6 +5,11 @@
 import { h, haenge, ikon } from './dom.js';
 import { quellenBlock } from './bausteine.js';
 import { bewerte, mischeOptionen } from './logik.js';
+import { abbildungZu } from './schema.js';
+import { abbildungsKnopf } from './bildansicht.js';
+
+// Verweist der Fragetext auf eine Abbildung („(Abbildung Seite 14)“), gehört sie zur Aufgabe: Knopf vor dem Antworten.
+export const brauchtAbbildung = (text) => /\(\s*Abb(ildung|\.)\s*(Seite|S\.)\s*\d+\s*\)/i.test(String(text || ''));
 
 let zaehler = 0;
 
@@ -66,8 +71,11 @@ export function baueFrage({ kurs, frage, weiterText = 'Weiter', beiAntwort, beiW
     };
   }
 
+  const abbildung = abbildungZu(kurs, frage.abbildung);
+  const vorher = abbildung && brauchtAbbildung(frage.frage);
   const form = h('form', { class: 'frage', novalidate: true },
     h('h2', { class: 'frage-text', tabindex: -1 }, frage.frage),
+    vorher ? h('div', { class: 'bild-zur-aufgabe' }, abbildungsKnopf(abbildung, 'Abbildung zur Frage ansehen')) : null,
     eingabe, rueck, leiste);
 
   let geprueft = false;
@@ -83,6 +91,7 @@ export function baueFrage({ kurs, frage, weiterText = 'Weiter', beiAntwort, beiW
       h('p', { class: 'rueck-titel' }, ikon(urteil.richtig ? 'haken' : 'info'), urteil.richtig ? 'Richtig.' : urteil.teilweise ? 'Teilweise richtig.' : 'Noch nicht richtig.'),
       urteil.richtig ? null : h('p', { class: 'leise' }, 'Ein Fehler ist ein Hinweis. Die Frage wartet unter „Falsch beantwortet“ auf dich.'),
       frage.begruendung ? h('p', { class: 'text' }, frage.begruendung) : null,
+      abbildung && !vorher ? h('div', { class: 'bild-zur-aufgabe' }, abbildungsKnopf(abbildung)) : null,
       quellenBlock(kurs, frage.quellen)]);
     const weiter = h('button', { type: 'submit', class: 'knopf haupt breit' }, weiterText, ikon('weiter'));
     leiste.replaceChildren(weiter);

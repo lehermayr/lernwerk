@@ -5,6 +5,9 @@ import { h, ikon } from './dom.js';
 import { lernKopf, quellenBlock, leer, zurueckLink, knopfLink } from './bausteine.js';
 import { ladeKurs, DatenFehler } from './daten.js';
 import { holeStand, fuerKurs, verbucheHandlung, starteLernzeit, sichere } from './speicher.js';
+import { abbildungZu } from './schema.js';
+import { abbildungsKnopf } from './bildansicht.js';
+import { brauchtAbbildung } from './frage.js';
 import { alleKarten, markierteKarten, ordneKarten, bewerteKarte, markiereKarte, themaZahlen } from './logik.js';
 
 export async function zeigeKartenWahl(ziel, kursId) {
@@ -71,6 +74,8 @@ export async function zeigeKarten(ziel, kursId, wahl) {
       const kopf = lernKopf({ zurueck: `${basis}/karten`, zurueckText: 'Karteikarten', ueber, schritt: Math.min(i + 1, geplant), von: geplant, einheit: 'Karte' });
       const zeile = h('div', { class: 'karten-zeile' }, h('span', { class: 'kleintitel' }, istWiederholung ? 'Noch einmal' : e.thema.titel), merken);
       const flaeche = h('div', { class: 'lernkarte-platz' });
+      const abbildung = abbildungZu(kurs, e.karte.abbildung);
+      const bildVorne = abbildung && brauchtAbbildung(e.karte.vorne);
       const leiste = h('div', { class: 'aktionsleiste' });
 
       const wende = () => {
@@ -78,6 +83,7 @@ export async function zeigeKarten(ziel, kursId, wahl) {
           h('p', { class: 'lernkarte-frage' }, e.karte.vorne),
           h('p', { class: 'kleintitel' }, 'Antwort'),
           h('p', { class: 'lernkarte-antwort text', tabindex: -1 }, e.karte.hinten),
+          abbildung ? h('div', { class: 'bild-zur-aufgabe' }, abbildungsKnopf(abbildung)) : null,
           quellenBlock(kurs, e.karte.quellen)));
         leiste.replaceChildren(h('p', { class: 'leiste-frage', id: 'bew-frage' }, 'Wie gut hast du es gewusst?'),
           h('div', { class: 'bewertung', role: 'group', 'aria-labelledby': 'bew-frage' }, BEWERTUNG.map(([wert, text, klasse]) =>
@@ -97,7 +103,8 @@ export async function zeigeKarten(ziel, kursId, wahl) {
       flaeche.append(h('button', { type: 'button', class: 'lernkarte vorne', 'aria-label': `Frage: ${e.karte.vorne}. Tippen, um die Karte zu wenden.`, onclick: wende },
         h('span', { class: 'lernkarte-text' }, e.karte.vorne), h('span', { class: 'lernkarte-tipp' }, 'Erst überlegen, dann wenden')));
       leiste.append(h('button', { type: 'button', class: 'knopf haupt breit', 'data-pruef': 'wenden', onclick: wende }, 'Antwort zeigen'));
-      ziel.replaceChildren(kopf, h('h1', { class: 'nur-vorlesen', tabindex: -1 }, `Karte ${Math.min(i + 1, geplant)} von ${geplant}`), zeile, flaeche, leiste);
+      const bildZeile = bildVorne ? h('div', { class: 'bild-zur-aufgabe karte-vorne-bild' }, abbildungsKnopf(abbildung, 'Abbildung zur Karte ansehen')) : null;
+      ziel.replaceChildren(...[kopf, h('h1', { class: 'nur-vorlesen', tabindex: -1 }, `Karte ${Math.min(i + 1, geplant)} von ${geplant}`), zeile, flaeche, bildZeile, leiste].filter(Boolean));
       window.scrollTo(0, 0);
       return undefined;
     }

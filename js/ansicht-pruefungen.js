@@ -2,10 +2,10 @@
 
 import { h, ikon } from './dom.js';
 import { balken, ring, statusMarke, leer, zurueckLink, quelleName, seitenText } from './bausteine.js';
-import { ladeIndex, ladeKurs } from './daten.js';
+import { ladeIndex, ladeKurs, bilderStand, ladeBilderFuerUnterwegs } from './daten.js';
 import { holeStand, sichere } from './speicher.js';
 import { kursZahlen, kursZahlenAusIndex, kursFortschritt, themaZahlen, themaStatus, themaFortschritt, naechsteAktion, aktionZiel, ordneKurse, falschListe } from './logik.js';
-import { datumLang, tageBis, tageText, prozent } from './format.js';
+import { datumLang, tageBis, tageText, prozent, groesseText } from './format.js';
 
 const terminText = (datum) => (datum ? `Prüfung am ${datumLang(datum)} · ${tageText(tageBis(datum))}` : 'Noch kein Termin');
 
@@ -22,7 +22,7 @@ export function kursKarte(eintrag, ks, kompakt = false) {
     h('strong', { class: 'kurskarte-titel' }, eintrag.titel),
     h('span', { class: 'kurskarte-termin' }, terminText(eintrag.pruefungsdatum)),
     h('span', { class: 'kurskarte-stand' }, balken(anteil, `Lernfortschritt ${eintrag.titel}`), h('span', { class: 'zahl' }, prozent(anteil))),
-    kompakt ? null : h('span', { class: 'leise' }, `${eintrag.themen} ${eintrag.themen === 1 ? 'Thema' : 'Themen'} · ${eintrag.karten} Karten · ${eintrag.fragen} Fragen · Stand ${datumLang(eintrag.stand) || 'unbekannt'}`));
+    kompakt ? null : h('span', { class: 'leise' }, `${eintrag.themen} ${eintrag.themen === 1 ? 'Thema' : 'Themen'} · ${eintrag.karten} Karten · ${eintrag.fragen} Fragen${eintrag.bilder ? ` · ${eintrag.bilder} ${eintrag.bilder === 1 ? 'Abbildung' : 'Abbildungen'}` : ''} · Stand ${datumLang(eintrag.stand) || 'unbekannt'}`));
 }
 
 export async function zeigePruefungen(ziel) {
@@ -48,6 +48,50 @@ function themenListe(kurs, ks) {
         h('span', { class: 'themen-stand' }, statusMarke(themaStatus(z)), h('span', { class: 'leise' }, prozent(themaFortschritt(z))))),
       ikon('weiter')));
   }));
+}
+
+// Abbildungen dieser Prüfung: Anzahl, wie viele schon für unterwegs gespeichert sind, Knopf zum Laden aller.
+function bilderKarte(kurs) {
+  const n = kurs.abbildungen.length;
+  const text = h('p', { class: 'leise', 'data-pruef': 'bilder-stand' }, 'Wird geprüft …');
+  const fortschritt = h('div', { class: 'bilder-fortschritt', hidden: true });
+  const meldung = h('p', { class: 'meldung', role: 'status' });
+  const knopf = h('button', { type: 'button', class: 'knopf ruhig', 'data-pruef': 'bilder-laden' }, ikon('laden'), h('span', {}, 'Abbildungen für unterwegs laden'));
+  const zeigeStand = (s) => {
+    if (!s.moeglich) {
+      text.textContent = 'Dieser Browser kann die Abbildungen nicht für unterwegs speichern. Sie erscheinen, solange du online bist.';
+      knopf.hidden = true;
+      return;
+    }
+    text.textContent = s.da === s.gesamt ? `Alle ${s.gesamt} sind für unterwegs gespeichert (${groesseText(s.bytes)}). Sie gehen auch ohne Netz.`
+      : s.da === 0 ? 'Abbildungen lädt die App, wenn du sie ansiehst. Für unterwegs kannst du alle auf einmal speichern.'
+        : `${s.da} von ${s.gesamt} sind für unterwegs gespeichert.`;
+    knopf.hidden = s.da === s.gesamt;
+  };
+  knopf.addEventListener('click', async () => {
+    knopf.disabled = true;
+    meldung.textContent = '';
+    meldung.className = 'meldung';
+    fortschritt.hidden = false;
+    const zeichne = ({ fertig, gesamt, bytes }) => fortschritt.replaceChildren(balken(fertig / (gesamt || 1), 'Abbildungen für unterwegs'),
+      h('span', { class: 'leise' }, `${fertig} von ${gesamt} · ${groesseText(bytes)} geladen`));
+    try {
+      const erg = await ladeBilderFuerUnterwegs(kurs, zeichne);
+      meldung.textContent = `Fertig. ${erg.gesamt} Abbildungen sind gespeichert und gehen jetzt auch ohne Netz.`;
+      meldung.className = 'meldung gut';
+    } catch (e) {
+      meldung.textContent = e.message || 'Das hat nicht geklappt.';
+      meldung.className = 'meldung schlecht';
+    }
+    knopf.disabled = false;
+    fortschritt.hidden = true;
+    zeigeStand(await bilderStand(kurs).catch(() => ({ moeglich: false })));
+  });
+  bilderStand(kurs).then(zeigeStand, () => zeigeStand({ moeglich: false }));
+  return h('section', { class: 'karte reihe-block', 'aria-labelledby': 'bilder-titel' },
+    h('div', { class: 'reihe-kopf' }, h('span', { class: 'weg-bild', 'aria-hidden': 'true' }, ikon('bild')),
+      h('span', { class: 'reihe-text' }, h('strong', { id: 'bilder-titel' }, `${n} ${n === 1 ? 'Abbildung' : 'Abbildungen'}`), text)),
+    fortschritt, knopf, meldung);
 }
 
 function kursKopf(kurs, zurueck, zurueckText, titel) {
@@ -100,6 +144,7 @@ export async function zeigeKurs(ziel, id) {
         weg(`#/kurs/${id}/quiz`, 'quiz', 'Quiz', 'Wissen direkt testen'),
         weg(`#/kurs/${id}/quiz/falsch`, 'wiederholen', 'Falsch beantwortet', falsch === 0 ? 'Gerade nichts offen' : falsch === 1 ? '1 Frage wartet' : `${falsch} Fragen warten`))),
     h('section', { 'aria-labelledby': 'themen-titel' }, h('h2', { id: 'themen-titel' }, 'Themen'), themenListe(kurs, ks)),
+    kurs.abbildungen.length ? bilderKarte(kurs) : null,
     h('a', { class: 'karte reihe', href: `#/kurs/${id}/quellen` }, h('span', { class: 'weg-bild', 'aria-hidden': 'true' }, ikon('quelle')),
       h('span', { class: 'reihe-text' }, h('strong', {}, 'Quellen und Hinweise'), h('span', { class: 'leise' }, `${kurs.quellen.length} ${kurs.quellen.length === 1 ? 'Quelle' : 'Quellen'} · ${hinweise === 1 ? '1 Hinweis' : hinweise + ' Hinweise'}`)), ikon('weiter')),
     h('p', { class: 'leise' }, `Stand der Daten: ${datumLang(kurs.stand) || 'unbekannt'} · Version ${kurs.version}`)].filter(Boolean));

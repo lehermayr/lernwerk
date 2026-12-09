@@ -4,6 +4,7 @@
 import { h, ikon } from './dom.js';
 import { lernKopf, quellenBlock, knopfLink } from './bausteine.js';
 import { baueFrage } from './frage.js';
+import { abbildungsReihe } from './bildansicht.js';
 import { ladeKurs, DatenFehler } from './daten.js';
 import { holeStand, fuerKurs, sichere, verbucheHandlung, starteLernzeit, setzeStufe } from './speicher.js';
 import { STUFEN, merkeSchritt, merkeGelesen, schliesseThemaAb, verbucheAntwort, waehleFragen, alleFragen, themaZahlen } from './logik.js';
@@ -31,6 +32,7 @@ function abschnittAnsicht(kurs, a) {
     a.pruefen ? h('p', { class: 'kasten k-hinweis' }, h('strong', {}, 'Bitte prüfen. '), 'Die Quelle für diesen Abschnitt ist unklar. Vergleich ihn mit deinen Unterlagen oder frag nach.') : null,
     umschalter,
     aktuell ? text : h('p', { class: 'leise' }, 'Zu diesem Abschnitt gibt es noch keinen Text.'),
+    abbildungsReihe(a.abbildungen),
     a.begriffe.length ? h('section', { class: 'begriffe', 'aria-label': 'Begriffe' }, h('h2', {}, 'Begriffe'),
       h('dl', {}, a.begriffe.map((b) => [h('dt', {}, b.begriff), h('dd', {}, b.erklaerung)]))) : null,
     a.merkhilfe ? h('section', { class: 'merkhilfe', 'aria-label': 'Merkhilfe' }, h('h2', {}, ikon('birne'), 'Merkhilfe'),
