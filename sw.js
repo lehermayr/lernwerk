@@ -6,7 +6,7 @@
 // Hintergrundbilder (bilder/natur/*.webp) kommen beim ersten Anzeigen in einen eigenen Speicher und danach von dort
 // (Speicher zuerst; die Dateien ändern sich nie, ein neuer Satz bekommt einen neuen Speichernamen). Vorab geladen wird nichts.
 
-const VERSION = 'lernwerk-v4';
+const VERSION = 'lernwerk-v6';
 const BILDER = 'lernwerk-bilder-v1';
 const NATUR = 'lernwerk-natur-v1';
 const HUELLE = [
