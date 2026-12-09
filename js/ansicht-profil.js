@@ -3,7 +3,8 @@
 import { h, ikon, melde } from './dom.js';
 import { feld } from './bausteine.js';
 import { zugang, ladePruefdatei, leereCache } from './daten.js';
-import { sichere } from './speicher.js';
+import { sichere, holeStand, setzeHintergrund } from './speicher.js';
+import { setzeAn as setzeHintergrundAn, datenSparen } from './hintergrund.js';
 import * as tresor from './tresor.js';
 
 function ladeHerunter(name, inhalt) {
@@ -113,6 +114,22 @@ export async function zeigeProfil(ziel) {
   const reihe = (symbol, titel, text, knopf) => h('li', { class: 'profilzeile' }, h('span', { class: 'weg-bild', 'aria-hidden': 'true' }, ikon(symbol)),
     h('span', { class: 'reihe-text' }, h('strong', {}, titel), h('span', { class: 'leise' }, text)), knopf);
 
+  // Darstellung: Hintergrundbilder an oder aus (Einstellung des Kontos)
+  const bilderAn = holeStand().einstellungen.hintergrund !== false;
+  const schalter = h('input', { type: 'checkbox', id: 'hg-schalter', role: 'switch', class: 'schalter-feld', 'data-pruef': 'hintergrund-schalter', checked: bilderAn,
+    onchange: () => {
+      setzeHintergrund(schalter.checked);
+      setzeHintergrundAn(schalter.checked);
+      melde(schalter.checked ? 'Hintergrundbilder sind an.' : 'Hintergrundbilder sind aus.');
+    } });
+  const darstellung = h('section', { class: 'karte', 'aria-labelledby': 'pd-titel' }, h('h2', { id: 'pd-titel' }, 'Darstellung'),
+    h('label', { class: 'schalter', for: 'hg-schalter' },
+      h('span', { class: 'reihe-text' }, h('strong', {}, 'Hintergrundbilder'),
+        h('span', { class: 'leise' }, 'Ruhige Naturfotos hinter den Inhalten. Nach jeder Antwort kommt ein neues.')),
+      schalter, h('span', { class: 'schalter-bahn', 'aria-hidden': 'true' })),
+    datenSparen() ? h('p', { class: 'leise' }, 'Dein Gerät spart gerade Daten. Solange lädt Lernwerk keine Bilder.') : null,
+    h('p', { class: 'leise' }, 'Die Fotos stammen von Pexels (pexels.com).'));
+
   ziel.replaceChildren(
     h('header', { class: 'seitenkopf' }, h('h1', { tabindex: -1 }, 'Profil'), h('p', { class: 'unterzeile' }, 'Angemeldet als ', h('strong', {}, wer.name), '.')),
     h('p', { class: 'kasten k-ruhig' }, 'Dein Lernfortschritt ist mit deinem Passwort verschlüsselt und liegt nur auf diesem Gerät. Er wird nirgends hochgeladen und nicht mit anderen Geräten abgeglichen.'),
@@ -127,6 +144,7 @@ export async function zeigeProfil(ziel) {
         } }, 'Öffnen')),
         reihe('kreuz', 'Konto löschen', 'Entfernt Konto und Fortschritt von diesem Gerät.', h('button', { type: 'button', class: 'knopf klein ruhig', 'data-pruef': 'loeschen', onclick: () => klappe(loeschFrage) }, 'Löschen'))),
       pwForm, codeForm, uebertrag, loeschFrage, meldung),
+    darstellung,
     h('section', { class: 'karte', 'aria-labelledby': 'pg-titel' }, h('h2', { id: 'pg-titel' }, 'Gut zu wissen'),
       h('p', {}, 'Weitere Personen legen auf diesem Gerät mit dem Einladungscode ein eigenes Konto an: abmelden, dann „Neues Konto“. Niemand sieht den Fortschritt eines anderen.'),
       h('p', {}, 'Dein Konto liegt nur auf diesem Gerät. Für ein zweites Gerät nimmst du es mit „Konto übertragen“ mit. Danach lernst du auf jedem Gerät für sich; es gibt keinen automatischen Abgleich.'),

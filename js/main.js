@@ -15,6 +15,7 @@ import { zeigeAbfrage, zeigeWichtigAbfrage } from './ansicht-abfragen.js';
 import { zeigePruefungWahl, zeigePruefung } from './ansicht-gesamtpruefung.js';
 import { zeigeFortschritt } from './ansicht-fortschritt.js';
 import { zeigeProfil } from './ansicht-profil.js';
+import { starteHintergrund, setzeAn as setzeHintergrundAn } from './hintergrund.js';
 
 const K = '([a-z0-9]+)';
 // [Muster, Ansicht, Bereich in der Navigation, Lernmodus (am Handy ohne Hauptleiste)]
@@ -104,6 +105,7 @@ async function starte() {
   window.addEventListener('online', zeigeNetz);
   window.addEventListener('offline', zeigeNetz);
   zeigeNetz();
+  starteHintergrund();          // Anmeldeseite: Wahl dieses Geräts; nach der Anmeldung gilt das Konto
 
   const drin = tresor.verfuegbar() && await tresor.setzeSitzungFort();
   if (!drin) {
@@ -112,6 +114,7 @@ async function starte() {
     return;
   }
   await speicher.lade();
+  setzeHintergrundAn(speicher.holeStand().einstellungen.hintergrund !== false);
   speicher.meldeFehlerAn(() => melde('Dein Fortschritt konnte gerade nicht gespeichert werden. Ist der Speicher des Browsers voll oder gesperrt?'));
   baueNav();
   window.addEventListener('hashchange', zeige);

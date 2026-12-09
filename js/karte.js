@@ -8,6 +8,7 @@ import { abbildungZu } from './schema.js';
 import { abbildungsKnopf } from './bildansicht.js';
 import { brauchtAbbildung } from './frage.js';
 import { markiereKarte } from './logik.js';
+import { wechsle } from './hintergrund.js';
 
 const BEWERTUNG = [['nicht', 'Nicht gewusst', 'b-nicht'], ['unsicher', 'Unsicher', 'b-unsicher'], ['gewusst', 'Gewusst', 'b-gewusst']];
 
@@ -44,6 +45,7 @@ export function baueKarte({ kurs, kursId, e, ueberschrift, beiBewertung }) {
           if (bewertet) return;
           bewertet = true;
           beiBewertung(wert);
+          wechsle();
         } }, text))));
     flaeche.querySelector('.lernkarte-antwort').focus({ preventScroll: true });
   };

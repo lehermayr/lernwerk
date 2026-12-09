@@ -1,0 +1,285 @@
+{
+ "version": 1,
+ "bilder": [
+  {
+   "datei": "natur-01.webp",
+   "farbe": "#7c979b",
+   "hell": true,
+   "breite": 900,
+   "hoehe": 1600
+  },
+  {
+   "datei": "natur-02.webp",
+   "farbe": "#6f7d79",
+   "hell": false,
+   "breite": 960,
+   "hoehe": 1280
+  },
+  {
+   "datei": "natur-03.webp",
+   "farbe": "#98918e",
+   "hell": true,
+   "breite": 1600,
+   "hoehe": 1067
+  },
+  {
+   "datei": "natur-04.webp",
+   "farbe": "#526377",
+   "hell": false,
+   "breite": 1440,
+   "hoehe": 1080
+  },
+  {
+   "datei": "natur-05.webp",
+   "farbe": "#6a7b82",
+   "hell": false,
+   "breite": 960,
+   "hoehe": 1280
+  },
+  {
+   "datei": "natur-06.webp",
+   "farbe": "#687675",
+   "hell": false,
+   "breite": 1600,
+   "hoehe": 1067
+  },
+  {
+   "datei": "natur-07.webp",
+   "farbe": "#4a514e",
+   "hell": false,
+   "breite": 1600,
+   "hoehe": 1067
+  },
+  {
+   "datei": "natur-08.webp",
+   "farbe": "#776044",
+   "hell": false,
+   "breite": 1067,
+   "hoehe": 1600
+  },
+  {
+   "datei": "natur-09.webp",
+   "farbe": "#929b95",
+   "hell": true,
+   "breite": 1600,
+   "hoehe": 1200
+  },
+  {
+   "datei": "natur-10.webp",
+   "farbe": "#414c3c",
+   "hell": false,
+   "breite": 1440,
+   "hoehe": 873
+  },
+  {
+   "datei": "natur-11.webp",
+   "farbe": "#49688a",
+   "hell": false,
+   "breite": 1067,
+   "hoehe": 1600
+  },
+  {
+   "datei": "natur-12.webp",
+   "farbe": "#7e808d",
+   "hell": true,
+   "breite": 1600,
+   "hoehe": 1199
+  },
+  {
+   "datei": "natur-13.webp",
+   "farbe": "#63715c",
+   "hell": false,
+   "breite": 1600,
+   "hoehe": 1200
+  },
+  {
+   "datei": "natur-14.webp",
+   "farbe": "#625755",
+   "hell": false,
+   "breite": 1600,
+   "hoehe": 1067
+  },
+  {
+   "datei": "natur-15.webp",
+   "farbe": "#8e9337",
+   "hell": true,
+   "breite": 1200,
+   "hoehe": 1600
+  },
+  {
+   "datei": "natur-16.webp",
+   "farbe": "#625a49",
+   "hell": false,
+   "breite": 1600,
+   "hoehe": 1067
+  },
+  {
+   "datei": "natur-17.webp",
+   "farbe": "#7d8e9d",
+   "hell": true,
+   "breite": 1067,
+   "hoehe": 1600
+  },
+  {
+   "datei": "natur-18.webp",
+   "farbe": "#4891b3",
+   "hell": true,
+   "breite": 1067,
+   "hoehe": 1600
+  },
+  {
+   "datei": "natur-19.webp",
+   "farbe": "#5b5852",
+   "hell": false,
+   "breite": 1600,
+   "hoehe": 995
+  },
+  {
+   "datei": "natur-20.webp",
+   "farbe": "#a4a8aa",
+   "hell": true,
+   "breite": 1280,
+   "hoehe": 1216
+  },
+  {
+   "datei": "natur-21.webp",
+   "farbe": "#817763",
+   "hell": false,
+   "breite": 1440,
+   "hoehe": 810
+  },
+  {
+   "datei": "natur-22.webp",
+   "farbe": "#594549",
+   "hell": false,
+   "breite": 1600,
+   "hoehe": 1060
+  },
+  {
+   "datei": "natur-23.webp",
+   "farbe": "#4c5045",
+   "hell": false,
+   "breite": 1031,
+   "hoehe": 1600
+  },
+  {
+   "datei": "natur-24.webp",
+   "farbe": "#4d6468",
+   "hell": false,
+   "breite": 1600,
+   "hoehe": 1068
+  },
+  {
+   "datei": "natur-25.webp",
+   "farbe": "#495142",
+   "hell": false,
+   "breite": 1600,
+   "hoehe": 1000
+  },
+  {
+   "datei": "natur-26.webp",
+   "farbe": "#8b5a53",
+   "hell": false,
+   "breite": 1600,
+   "hoehe": 1067
+  },
+  {
+   "datei": "natur-27.webp",
+   "farbe": "#8693a3",
+   "hell": true,
+   "breite": 1067,
+   "hoehe": 1600
+  },
+  {
+   "datei": "natur-28.webp",
+   "farbe": "#948278",
+   "hell": true,
+   "breite": 1200,
+   "hoehe": 1600
+  },
+  {
+   "datei": "natur-29.webp",
+   "farbe": "#0a2231",
+   "hell": false,
+   "breite": 1600,
+   "hoehe": 1067
+  },
+  {
+   "datei": "natur-30.webp",
+   "farbe": "#494d83",
+   "hell": false,
+   "breite": 1600,
+   "hoehe": 900
+  },
+  {
+   "datei": "natur-31.webp",
+   "farbe": "#333b35",
+   "hell": false,
+   "breite": 1529,
+   "hoehe": 1600
+  },
+  {
+   "datei": "natur-32.webp",
+   "farbe": "#506374",
+   "hell": false,
+   "breite": 1280,
+   "hoehe": 854
+  },
+  {
+   "datei": "natur-33.webp",
+   "farbe": "#586f7a",
+   "hell": false,
+   "breite": 1440,
+   "hoehe": 810
+  },
+  {
+   "datei": "natur-34.webp",
+   "farbe": "#6f93b0",
+   "hell": true,
+   "breite": 1600,
+   "hoehe": 1067
+  },
+  {
+   "datei": "natur-35.webp",
+   "farbe": "#788ea0",
+   "hell": true,
+   "breite": 1600,
+   "hoehe": 1200
+  },
+  {
+   "datei": "natur-36.webp",
+   "farbe": "#7c838f",
+   "hell": true,
+   "breite": 853,
+   "hoehe": 1280
+  },
+  {
+   "datei": "natur-37.webp",
+   "farbe": "#718db6",
+   "hell": true,
+   "breite": 1440,
+   "hoehe": 960
+  },
+  {
+   "datei": "natur-38.webp",
+   "farbe": "#748d94",
+   "hell": true,
+   "breite": 1600,
+   "hoehe": 1067
+  },
+  {
+   "datei": "natur-39.webp",
+   "farbe": "#bad1d2",
+   "hell": true,
+   "breite": 1600,
+   "hoehe": 1149
+  },
+  {
+   "datei": "natur-40.webp",
+   "farbe": "#2f2624",
+   "hell": false,
+   "breite": 1600,
+   "hoehe": 1068
+  }
+ ]
+}

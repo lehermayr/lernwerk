@@ -7,6 +7,7 @@ import { quellenBlock, wichtigMarke } from './bausteine.js';
 import { bewerte, mischeOptionen } from './logik.js';
 import { abbildungZu } from './schema.js';
 import { abbildungsKnopf } from './bildansicht.js';
+import { wechsle } from './hintergrund.js';
 
 // Verweist der Fragetext auf eine Abbildung („(Abbildung Seite 14)“), gehört sie zur Aufgabe: Knopf vor dem Antworten.
 export const brauchtAbbildung = (text) => /\(\s*Abb(ildung|\.)\s*(Seite|S\.)\s*\d+\s*\)/i.test(String(text || ''));
@@ -92,6 +93,7 @@ export function baueFrage({ kurs, frage, weiterText = 'Weiter', beiAntwort, beiW
     if (still) {
       pruefKnopf.disabled = true;
       beiAntwort(urteil.richtig);
+      wechsle();
       return beiWeiter();
     }
     zeigeLoesung(urteil);
@@ -105,6 +107,7 @@ export function baueFrage({ kurs, frage, weiterText = 'Weiter', beiAntwort, beiW
     const weiter = h('button', { type: 'submit', class: 'knopf haupt breit' }, weiterText, ikon('weiter'));
     leiste.replaceChildren(weiter);
     beiAntwort(urteil.richtig);
+    wechsle();                 // neues Hintergrundbild, sobald die Antwort da ist
     weiter.focus({ preventScroll: true });
     rueck.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     return undefined;

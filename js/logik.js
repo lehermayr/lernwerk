@@ -1,7 +1,7 @@
 // Lernlogik: Fortschritt, Auswertung, nächste Aktion. Reine Funktionen ohne Browser, damit sie mit node --test prüfbar sind.
 //
 // Aufbau des gespeicherten Stands (je Gerätekonto, verschlüsselt):
-// { v: 1, einstellungen: { stufe }, zuletzt: { kurs, zeit } | null,
+// { v: 1, einstellungen: { stufe, hintergrund? }, zuletzt: { kurs, zeit } | null,
 //   kurse: { <kursId>: { version, zuletzt, lernzeit,
 //     themen: { <themaId>: { gelesen: [abschnittId], schritt, abgeschlossen } },
 //     karten: { <themaId>/<kartenId>: { b: 'gewusst'|'unsicher'|'nicht', n, serie, zeit, markiert } },
@@ -129,6 +129,8 @@ export function richteStand(roh) {
   const s = leererStand();
   if (!istObjekt(roh)) return s;
   if (istObjekt(roh.einstellungen) && STUFEN.includes(roh.einstellungen.stufe)) s.einstellungen.stufe = roh.einstellungen.stufe;
+  // Hintergrundbilder: fehlt der Wert, sind sie an
+  if (istObjekt(roh.einstellungen) && typeof roh.einstellungen.hintergrund === 'boolean') s.einstellungen.hintergrund = roh.einstellungen.hintergrund;
   if (istObjekt(roh.zuletzt) && typeof roh.zuletzt.kurs === 'string') s.zuletzt = { kurs: roh.zuletzt.kurs, zeit: roh.zuletzt.zeit || null };
   if (istObjekt(roh.kurse)) {
     for (const [id, k] of Object.entries(roh.kurse)) {

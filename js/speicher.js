@@ -43,6 +43,11 @@ export function verbucheHandlung(kursId) {
   return sichere();
 }
 
+export function setzeHintergrund(an) {
+  stand.einstellungen.hintergrund = !!an;
+  return sichere();
+}
+
 export function setzeStufe(stufe) {
   stand.einstellungen.stufe = stufe;
   return sichere();
